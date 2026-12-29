@@ -231,9 +231,26 @@
       <!-- Game Over Overlay -->
       <div class="overlay" id="overlay-gameover">
         <div class="panel panel-sm">
-          <div class="eyebrow danger">QUEST FAILED</div>
-          <h2>Out of Hearts</h2>
-          <p class="subtitle">Score: <strong id="gameover-score">0</strong></p>
+          <div class="eyebrow danger shimmer">GAME OVER</div>
+          <h2>Quest Failed</h2>
+          <div class="stats-row" style="flex-wrap:wrap;gap:8px;">
+            <div class="stat" style="min-width:110px;">
+              <span class="stat-label">Final Score</span>
+              <span class="stat-val" id="gameover-score">0</span>
+            </div>
+            <div class="stat" style="min-width:110px;">
+              <span class="stat-label">Collapsed</span>
+              <span class="stat-val" id="gameover-collapsed">0</span>
+            </div>
+            <div class="stat" style="min-width:110px;">
+              <span class="stat-label">Incomplete</span>
+              <span class="stat-val" id="gameover-incomplete">0</span>
+            </div>
+            <div class="stat" style="min-width:110px;">
+              <span class="stat-label">Time Left</span>
+              <span class="stat-val" id="gameover-time">—</span>
+            </div>
+          </div>
           <div class="btn-col">
             <button class="btn btn-primary" id="btn-retry">Try Again</button>
             <button class="btn btn-ghost" id="btn-gameover-menu">Main Menu</button>

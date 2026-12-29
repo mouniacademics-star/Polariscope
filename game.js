@@ -90,6 +90,9 @@
   const clearGems = document.getElementById("clear-gems");
   const clearTime = document.getElementById("clear-time");
   const gameoverScore = document.getElementById("gameover-score");
+  const gameoverCollapsed = document.getElementById("gameover-collapsed");
+  const gameoverIncomplete = document.getElementById("gameover-incomplete");
+  const gameoverTime = document.getElementById("gameover-time");
   const victoryScore = document.getElementById("victory-score");
   const victoryBest = document.getElementById("victory-best");
 
@@ -161,6 +164,7 @@
   let ambientParticles = [];
   let keysCollected = 0;
   let gemsCollected = 0;
+  let collapsedCount = 0;
   let levelTimer = null;
 
   function showOverlay(name) {
@@ -267,6 +271,7 @@
 
     keysCollected = 0;
     gemsCollected = 0;
+    collapsedCount = 0;
     levelTimer = def.timeLimit ? def.timeLimit : null;
     particles = [];
     shakeTime = 0;
@@ -372,6 +377,18 @@
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   }
 
+  function showGameOver() {
+    if (window.soundFX && window.soundFX.defeat) window.soundFX.defeat();
+    mode = "gameover";
+    const missingKeys = Math.max(0, levelKeys.length - keysCollected);
+    const missingBridges = platforms.filter(p => p.type === "bridge" && !p.optSolved).length;
+    gameoverScore.textContent = score;
+    if (gameoverCollapsed) gameoverCollapsed.textContent = collapsedCount;
+    if (gameoverIncomplete) gameoverIncomplete.textContent = `${missingKeys + missingBridges}`;
+    if (gameoverTime) gameoverTime.textContent = levelTimer !== null ? `${Math.ceil(levelTimer)}s` : "∞";
+    showOverlay("gameover");
+  }
+
   function hurtPlayer() {
     if (player.invuln > 0) return;
     window.soundFX.hurt();
@@ -381,10 +398,7 @@
     updateHUD();
 
     if (lives <= 0) {
-      if (window.soundFX && window.soundFX.defeat) window.soundFX.defeat();
-      mode = "gameover";
-      gameoverScore.textContent = score;
-      showOverlay("gameover");
+      showGameOver();
       return;
     }
 
@@ -478,9 +492,7 @@
     if (levelTimer !== null) {
       levelTimer = Math.max(0, levelTimer - dt);
       if (levelTimer <= 0) {
-        mode = "gameover";
-        gameoverScore.textContent = score;
-        showOverlay("gameover");
+        showGameOver();
         return;
       }
     }
@@ -549,6 +561,7 @@
           if (plat.timer >= 2.0) {
             plat.broken = true;
             plat.timer = 3.2;
+            collapsedCount += 1;
             if (window.soundFX.collapse) window.soundFX.collapse();
             spawnParticles(plat.x + plat.w / 2, plat.y + plat.h / 2, "#a16207", 20, 150);
             spawnParticles(plat.x + plat.w / 2, plat.y + plat.h / 2, "#fef3c7", 8, 120);
@@ -1420,9 +1433,7 @@
     if (levelTimer !== null) {
       levelTimer = Math.max(0, levelTimer - dt);
       if (levelTimer <= 0) {
-        mode = "gameover";
-        gameoverScore.textContent = score;
-        showOverlay("gameover");
+        showGameOver();
         return;
       }
     }
@@ -1923,9 +1934,7 @@
     if (levelTimer !== null) {
       levelTimer = Math.max(0, levelTimer - dt);
       if (levelTimer <= 0) {
-        mode = "gameover";
-        gameoverScore.textContent = score;
-        showOverlay("gameover");
+        showGameOver();
         return;
       }
     }
