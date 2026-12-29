@@ -491,6 +491,7 @@
           if (plat.timer >= 2.0) {
             plat.broken = true;
             plat.timer = 3.2;
+            if (window.soundFX.collapse) window.soundFX.collapse();
             spawnParticles(plat.x + plat.w / 2, plat.y + plat.h / 2, "#a16207", 20, 150);
             spawnParticles(plat.x + plat.w / 2, plat.y + plat.h / 2, "#fef3c7", 8, 120);
             addShake(4, 0.16);
@@ -578,6 +579,7 @@
           if (plat.type === "unstable" && !plat.triggered) {
             plat.triggered = true;
             plat.timer = 0;
+            if (window.soundFX.crack) window.soundFX.crack();
           }
           // Carry player on moving platform
           player.x += plat.dx;
@@ -684,7 +686,7 @@
             if (diff < 0.42) {
               node.detected = true;
               score += 100;
-              window.soundFX.coin();
+              if (window.soundFX.detect) window.soundFX.detect();
               spawnParticles(nx, ny, "#38bdf8", 12, 130);
               spawnParticles(nx, ny, "#fde047", 6, 95);
               updateHUD();
@@ -1374,7 +1376,7 @@
       }
     }
     if (activatedAny) {
-      window.soundFX.gem();
+      if (window.soundFX.plaster) window.soundFX.plaster();
       updateHUD();
     }
   }
@@ -1595,7 +1597,7 @@
         if (locked && !p.optSolved && mode === "playing") {
           p.optSolved = true;
           score += 150;
-          window.soundFX.gem();
+          if (window.soundFX.bridgeActivate) window.soundFX.bridgeActivate();
           spawnParticles(p.x + p.w / 2, p.y, "#fde047", 14, 140);
           spawnParticles(p.x + p.w / 2, p.y, "#38bdf8", 10, 110);
           updateHUD();

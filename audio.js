@@ -161,7 +161,39 @@ class SoundFX {
 
   victory() {
     const notes = [523, 659, 784, 1046, 784, 1046, 1318];
-    notes.forEach((n, i) => this.tone(n, 0.22, "triangle", 0.12, null, i * 0.09));
+    notes.forEach((n, i) => this.tone(n, 0.22, "triangle", 0.12 * this.sfxVolume, null, i * 0.09));
+  }
+
+  step() {
+    this.tone(115 + Math.random() * 25, 0.045, "triangle", 0.045 * this.sfxVolume, 75);
+  }
+
+  rotate() {
+    this.tone(420, 0.035, "sine", 0.04 * this.sfxVolume, 510);
+  }
+
+  detect() {
+    this.tone(660, 0.08, "sine", 0.09 * this.sfxVolume, 990);
+  }
+
+  bridgeActivate() {
+    this.tone(440, 0.12, "triangle", 0.11 * this.sfxVolume);
+    this.tone(659, 0.16, "sine", 0.11 * this.sfxVolume, null, 0.06);
+    this.tone(880, 0.24, "sine", 0.1 * this.sfxVolume, null, 0.12);
+  }
+
+  crack() {
+    this.tone(160, 0.09, "sawtooth", 0.08 * this.sfxVolume, 90);
+  }
+
+  collapse() {
+    this.tone(120, 0.26, "sawtooth", 0.12 * this.sfxVolume, 45);
+    this.tone(85, 0.3, "square", 0.07 * this.sfxVolume, 35, 0.04);
+  }
+
+  plaster() {
+    this.tone(520, 0.1, "triangle", 0.1 * this.sfxVolume, 740);
+    this.tone(780, 0.14, "sine", 0.09 * this.sfxVolume, 1020, 0.06);
   }
 }
 
