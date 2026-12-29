@@ -1948,6 +1948,28 @@
     syncAudioButtons();
   });
 
+  const btnRotatePol = document.getElementById("btn-rotate-pol");
+  if (btnRotatePol) {
+    btnRotatePol.addEventListener("click", () => {
+      window.soundFX.unlock();
+      polariscope.usingMouse = false;
+      polariscope.angle += Math.PI / 12; // +15 degrees
+      if (window.soundFX.rotate) window.soundFX.rotate();
+      updateHUD();
+    });
+  }
+
+  const btnResetAlign = document.getElementById("btn-reset-align");
+  if (btnResetAlign) {
+    btnResetAlign.addEventListener("click", () => {
+      window.soundFX.unlock();
+      polariscope.usingMouse = false;
+      polariscope.angle = 0;
+      if (window.soundFX.rotate) window.soundFX.rotate();
+      updateHUD();
+    });
+  }
+
   if (btnMenuSound) {
     btnMenuSound.addEventListener("click", () => {
       window.soundFX.unlock();
