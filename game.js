@@ -39,6 +39,8 @@
   const btnMenuMusic = document.getElementById("btn-menu-music");
   const btnMenuSound = document.getElementById("btn-menu-sound");
   const settingDifficulty = document.getElementById("setting-difficulty");
+  const settingMusicVol = document.getElementById("setting-music-vol");
+  const settingSfxVol = document.getElementById("setting-sfx-vol");
   const settingShake = document.getElementById("setting-shake");
   const settingFps = document.getElementById("setting-fps");
 
@@ -209,6 +211,7 @@
     levelIndex = idx;
     const def = window.LEVELS[idx];
     level = def;
+    if (window.soundFX && window.soundFX.setTheme) window.soundFX.setTheme(idx);
     if (!keepScore) {
       score = 0;
       lives = getStartingLives();
@@ -342,6 +345,7 @@
     updateHUD();
 
     if (lives <= 0) {
+      if (window.soundFX && window.soundFX.defeat) window.soundFX.defeat();
       mode = "gameover";
       gameoverScore.textContent = score;
       showOverlay("gameover");
@@ -1948,10 +1952,22 @@
 
   document.getElementById("btn-settings").addEventListener("click", () => {
     settingDifficulty.value = settings.difficulty;
+    if (settingMusicVol) settingMusicVol.value = Math.round(window.soundFX.musicVolume * 100);
+    if (settingSfxVol) settingSfxVol.value = Math.round(window.soundFX.sfxVolume * 100);
     settingShake.checked = settings.shake;
     settingFps.checked = settings.showFps;
     showOverlay("settings");
   });
+  if (settingMusicVol) {
+    settingMusicVol.addEventListener("input", () => {
+      window.soundFX.setMusicVolume(settingMusicVol.value / 100);
+    });
+  }
+  if (settingSfxVol) {
+    settingSfxVol.addEventListener("input", () => {
+      window.soundFX.setSfxVolume(settingSfxVol.value / 100);
+    });
+  }
   document.getElementById("btn-settings-back").addEventListener("click", () => {
     settings.difficulty = settingDifficulty.value;
     settings.shake = settingShake.checked;

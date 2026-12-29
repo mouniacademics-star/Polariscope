@@ -4,7 +4,23 @@ class SoundFX {
     this.ctx = null;
     this.muted = false;       // SFX mute
     this.musicEnabled = true; // Background music toggle
+    this.musicVolume = 0.7;   // 0..1
+    this.sfxVolume = 0.8;     // 0..1
     this.musicTimer = null;
+    this.musicStep = 0;
+    this.currentTheme = 0;    // 0..4 level theme
+  }
+
+  setMusicVolume(v) {
+    this.musicVolume = Math.max(0, Math.min(1, v));
+  }
+
+  setSfxVolume(v) {
+    this.sfxVolume = Math.max(0, Math.min(1, v));
+  }
+
+  setTheme(levelIdx) {
+    this.currentTheme = Math.max(0, Math.min(4, levelIdx || 0));
     this.musicStep = 0;
   }
 
@@ -41,19 +57,25 @@ class SoundFX {
 
   startMusic() {
     if (this.musicTimer || !this.ctx || !this.musicEnabled) return;
-    // Soft pentatonic adventure arpeggio
-    const melody = [261.63, 329.63, 392.0, 523.25, 440.0, 392.0, 329.63, 293.66];
-    const bass = [130.81, 130.81, 110.0, 110.0, 146.83, 146.83, 130.81, 98.0];
+    // 5 royalty-free Renaissance-inspired modal themes (Dorian, Lydian, Aeolian, Phrygian, Major)
+    const themes = [
+      { tempo: 420, melody: [261.63, 329.63, 392.0, 523.25, 440.0, 392.0, 329.63, 293.66], bass: [130.81, 130.81, 110.0, 110.0, 146.83, 146.83, 130.81, 98.0], wave: "triangle" },
+      { tempo: 390, melody: [293.66, 349.23, 440.0, 493.88, 440.0, 349.23, 329.63, 261.63], bass: [146.83, 146.83, 110.0, 110.0, 130.81, 130.81, 110.0, 146.83], wave: "triangle" },
+      { tempo: 370, melody: [329.63, 392.0, 493.88, 587.33, 493.88, 440.0, 392.0, 329.63], bass: [164.81, 164.81, 146.83, 146.83, 123.47, 123.47, 130.81, 164.81], wave: "sine" },
+      { tempo: 310, melody: [220.0, 233.08, 293.66, 329.63, 293.66, 233.08, 220.0, 196.0], bass: [110.0, 110.0, 98.0, 98.0, 87.31, 87.31, 110.0, 110.0], wave: "triangle" },
+      { tempo: 340, melody: [261.63, 329.63, 392.0, 493.88, 523.25, 493.88, 392.0, 329.63], bass: [130.81, 130.81, 164.81, 164.81, 174.61, 174.61, 196.0, 130.81], wave: "triangle" }
+    ];
     this.musicTimer = setInterval(() => {
-      if (!this.musicEnabled || !this.ctx || this.ctx.state !== "running") return;
-      const i = this.musicStep % melody.length;
+      if (!this.musicEnabled || !this.ctx || this.ctx.state !== "running" || this.musicVolume <= 0.01) return;
+      const th = themes[this.currentTheme] || themes[0];
+      const i = this.musicStep % th.melody.length;
       const now = this.ctx.currentTime;
-      this._musicNote(melody[i], now, 0.36, "triangle", 0.032);
+      this._musicNote(th.melody[i], now, 0.36, th.wave, 0.045 * this.musicVolume);
       if (i % 2 === 0) {
-        this._musicNote(bass[i], now, 0.72, "sine", 0.038);
+        this._musicNote(th.bass[i], now, 0.72, "sine", 0.052 * this.musicVolume);
       }
       this.musicStep += 1;
-    }, 420);
+    }, 370);
   }
 
   stopMusic() {
@@ -61,6 +83,11 @@ class SoundFX {
       clearInterval(this.musicTimer);
       this.musicTimer = null;
     }
+  }
+
+  defeat() {
+    const notes = [293.66, 261.63, 233.08, 220.0];
+    notes.forEach((n, i) => this.tone(n, 0.32, "triangle", 0.11, n * 0.94, i * 0.18));
   }
 
   _musicNote(freq, startTime, duration, type, volume) {
