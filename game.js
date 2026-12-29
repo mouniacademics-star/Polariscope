@@ -809,43 +809,113 @@
   }
 
   function drawRenaissanceBackdrop() {
-    // Coffered mosaic wall panels in parallax
     ctx.save();
-    ctx.globalAlpha = 0.2;
-    const panelW = 140;
-    const offset = -(cameraX * 0.25) % panelW;
-    for (let x = offset - panelW; x < VIEW_W + panelW; x += panelW) {
-      ctx.strokeStyle = "#fde68a";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x + 12, 120, panelW - 24, VIEW_H - 170);
-      // Diamond mosaic motif inside each panel
-      ctx.fillStyle = level.biome === "frost" ? "#7dd3fc" : level.biome === "ember" ? "#fb923c" : "#fbbf24";
+
+    // Biome-specific volumetric dome light shafts
+    const shaftColor =
+      level.biome === "canyon" ? "rgba(251, 191, 36, 0.08)" :
+      level.biome === "frost"  ? "rgba(186, 230, 253, 0.1)" :
+      level.biome === "ember"  ? "rgba(249, 115, 22, 0.1)" :
+      level.biome === "citadel"? "rgba(165, 180, 252, 0.11)" :
+                                 "rgba(254, 249, 195, 0.08)";
+    ctx.fillStyle = shaftColor;
+    for (let i = 0; i < 4; i++) {
+      const sx = ((i * 290 - cameraX * 0.12) % (VIEW_W + 260) + (VIEW_W + 260)) % (VIEW_W + 260) - 130;
       ctx.beginPath();
-      ctx.moveTo(x + panelW / 2, 165);
-      ctx.lineTo(x + panelW / 2 + 24, 210);
-      ctx.lineTo(x + panelW / 2, 255);
-      ctx.lineTo(x + panelW / 2 - 24, 210);
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx + 68, 0);
+      ctx.lineTo(sx + 165, VIEW_H);
+      ctx.lineTo(sx - 25, VIEW_H);
       ctx.closePath();
       ctx.fill();
+    }
+
+    // Distinct architectural dome ribbing per biome
+    ctx.globalAlpha = 0.22;
+    const panelW = level.biome === "citadel" ? 120 : level.biome === "canyon" ? 160 : 140;
+    const offset = -(cameraX * 0.25) % panelW;
+    const trimColor =
+      level.biome === "frost"  ? "#bae6fd" :
+      level.biome === "ember"  ? "#fb923c" :
+      level.biome === "citadel"? "#c7d2fe" : "#fde68a";
+
+    for (let x = offset - panelW; x < VIEW_W + panelW; x += panelW) {
+      ctx.strokeStyle = trimColor;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 12, 120, panelW - 24, VIEW_H - 170);
+
+      // Unique mosaic motif per Renaissance dome
+      ctx.fillStyle = trimColor;
+      const cx = x + panelW / 2;
+      if (level.biome === "frost") {
+        // Hexagonal frost rosette
+        ctx.beginPath();
+        for (let a = 0; a < 6; a++) {
+          const ang = (a / 6) * Math.PI * 2;
+          const rx = cx + Math.cos(ang) * 24;
+          const ry = 205 + Math.sin(ang) * 24;
+          if (a === 0) ctx.moveTo(rx, ry);
+          else ctx.lineTo(rx, ry);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (level.biome === "ember") {
+        // Volcanic sunburst medallion
+        ctx.beginPath();
+        ctx.arc(cx, 205, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeRect(cx - 26, 179, 52, 52);
+      } else if (level.biome === "citadel") {
+        // Polaris 4-point star
+        ctx.beginPath();
+        ctx.moveTo(cx, 170);
+        ctx.lineTo(cx + 8, 198);
+        ctx.lineTo(cx + 34, 205);
+        ctx.lineTo(cx + 8, 212);
+        ctx.lineTo(cx, 240);
+        ctx.lineTo(cx - 8, 212);
+        ctx.lineTo(cx - 34, 205);
+        ctx.lineTo(cx - 8, 198);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Classic diamond mosaic (meadow & canyon)
+        ctx.beginPath();
+        ctx.moveTo(cx, 165);
+        ctx.lineTo(cx + 24, 210);
+        ctx.lineTo(cx, 255);
+        ctx.lineTo(cx - 24, 210);
+        ctx.closePath();
+        ctx.fill();
+      }
+
       // Arch crown
       ctx.beginPath();
-      ctx.arc(x + panelW / 2, 120, panelW / 2 - 12, Math.PI, 0);
+      ctx.arc(cx, 120, panelW / 2 - 12, Math.PI, 0);
       ctx.stroke();
     }
 
     // Decorative fluted marble pillars in parallax
     ctx.globalAlpha = 0.32;
-    const pillarGap = 280;
+    const pillarGap = level.biome === "ember" ? 240 : 280;
     const pOff = -(cameraX * 0.42) % pillarGap;
     for (let x = pOff - pillarGap; x < VIEW_W + pillarGap; x += pillarGap) {
-      // Shaft
       const grad = ctx.createLinearGradient(x, 0, x + 36, 0);
-      grad.addColorStop(0, "#cbd5e1");
-      grad.addColorStop(0.5, "#f8fafc");
-      grad.addColorStop(1, "#94a3b8");
+      if (level.biome === "ember") {
+        grad.addColorStop(0, "#57534e");
+        grad.addColorStop(0.5, "#a8a29e");
+        grad.addColorStop(1, "#44403c");
+      } else if (level.biome === "citadel") {
+        grad.addColorStop(0, "#4338ca");
+        grad.addColorStop(0.5, "#c7d2fe");
+        grad.addColorStop(1, "#312e81");
+      } else {
+        grad.addColorStop(0, "#cbd5e1");
+        grad.addColorStop(0.5, "#f8fafc");
+        grad.addColorStop(1, "#94a3b8");
+      }
       ctx.fillStyle = grad;
       ctx.fillRect(x, 70, 36, VIEW_H - 70);
-      // Fluting lines
       ctx.strokeStyle = "rgba(15, 23, 42, 0.25)";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -853,8 +923,7 @@
       ctx.moveTo(x + 18, 86); ctx.lineTo(x + 18, VIEW_H);
       ctx.moveTo(x + 27, 86); ctx.lineTo(x + 27, VIEW_H);
       ctx.stroke();
-      // Ornate capital
-      ctx.fillStyle = "#fde68a";
+      ctx.fillStyle = trimColor;
       ctx.fillRect(x - 8, 56, 52, 14);
       ctx.fillStyle = "#e2e8f0";
       ctx.fillRect(x - 4, 70, 44, 10);
