@@ -89,7 +89,8 @@
 
   // Polariscope state
   const polariscope = {
-    angle: 0,       // radians
+    angle: 0,       // target radians
+    displayAngle: 0,// smoothly interpolated radians
     scanning: false,
     usingMouse: false,
     mouseX: VIEW_W / 2,
@@ -462,6 +463,11 @@
       const pyWorld = player.y + player.h / 2 - cameraY;
       polariscope.angle = Math.atan2(polariscope.mouseY - pyWorld, polariscope.mouseX - pxWorld);
     }
+    // Smooth angular interpolation for fluid lens rotation
+    let dAng = polariscope.angle - polariscope.displayAngle;
+    while (dAng > Math.PI) dAng -= Math.PI * 2;
+    while (dAng < -Math.PI) dAng += Math.PI * 2;
+    polariscope.displayAngle += dAng * Math.min(1, dt * 12);
     polariscope.scanning = keys.scan;
     if (hudAngle) {
       hudAngle.textContent = `${Math.round(((polariscope.angle * 180) / Math.PI + 360) % 360)}°`;
@@ -1456,21 +1462,24 @@
     ctx.arc(0, 0, r + 6, 0, Math.PI * 2);
     ctx.fill();
 
-    // Mosaic tesserae pattern around bezel
+    // Mosaic tesserae pattern around bezel with smooth glowing pulse
     const tiles = 12;
     for (let i = 0; i < tiles; i++) {
-      const a0 = (i / tiles) * Math.PI * 2;
-      const a1 = ((i + 0.78) / tiles) * Math.PI * 2;
+      const a0 = (i / tiles) * Math.PI * 2 + time * 0.15;
+      const a1 = ((i + 0.78) / tiles) * Math.PI * 2 + time * 0.15;
+      const glow = 0.65 + 0.35 * Math.sin(time * 4 + i * 0.7);
+      ctx.globalAlpha = polariscope.scanning ? glow : 0.85;
       ctx.strokeStyle = i % 3 === 0 ? "#fde047" : i % 3 === 1 ? "#38bdf8" : "#fef3c7";
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.arc(0, 0, r, a0, a1);
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
 
-    // Rotating optical lens & dual mirrors
+    // Rotating optical lens & dual mirrors (smoothly interpolated)
     ctx.save();
-    ctx.rotate(polariscope.angle);
+    ctx.rotate(polariscope.displayAngle);
 
     // Crossed polarizer bars
     ctx.strokeStyle = "rgba(186, 230, 253, 0.55)";
