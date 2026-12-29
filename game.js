@@ -174,9 +174,30 @@
     }
   }
 
+  const ACHIEVEMENTS = [
+    { id: "first_step",     label: "First Realm Cleared" },
+    { id: "perfect_align",  label: "Perfect Optical Alignment" },
+    { id: "stress_det",     label: "Accurate Stress Detector" },
+    { id: "bridge_master",  label: "Safe Bridge Navigator" },
+    { id: "crumble_surv",   label: "Crumbling Tile Survivor" },
+    { id: "plaster_master", label: "Lime Plaster Artisan" },
+    { id: "polaris_master", label: "Conqueror of All 5 Realms" }
+  ];
+
+  function renderAchievementsBar() {
+    const bar = document.getElementById("achievements-bar");
+    if (!bar) return;
+    const unlocked = saveData.achievements || [];
+    bar.innerHTML = ACHIEVEMENTS.map(a => {
+      const has = unlocked.includes(a.id);
+      return `<span style="font-size:0.72rem;font-weight:700;padding:4px 9px;border-radius:999px;border:1px solid ${has ? "#fbbf24" : "rgba(148,163,184,0.22)"};background:${has ? "rgba(251,191,36,0.16)" : "rgba(30,41,59,0.65)"};color:${has ? "#fef08a" : "#94a3b8"};">${has ? "🏆" : "🔒"} ${a.label}</span>`;
+    }).join("");
+  }
+
   function renderLevelGrid() {
     if (!levelSelectCards) return;
     levelSelectCards.innerHTML = "";
+    renderAchievementsBar();
     window.LEVELS.forEach((lvl, idx) => {
       const locked = idx + 1 > saveData.unlocked;
       const best = (saveData.levelBest && saveData.levelBest[lvl.id]) || 0;
@@ -441,10 +462,25 @@
     if (score > saveData.bestScore) {
       saveData.bestScore = score;
     }
-    // Check achievements
+    // Check 7 unlockable achievements
     if (level.id === 1) unlockAchievement("first_step", "First Realm Cleared");
-    if (earnedStars === 3) unlockAchievement(`stars_${level.id}`, `3 Stars in Level ${level.id}`);
-    if (level.id === 5) unlockAchievement("polaris_master", "Polaris Citadel Conqueror");
+    const bridgeList = platforms.filter(p => p.type === "bridge");
+    if (bridgeList.length > 0 && bridgeList.every(p => p.optSolved)) {
+      unlockAchievement("perfect_align", "Perfect Optical Alignment");
+      unlockAchievement("bridge_master", "Safe Bridge Navigator");
+    }
+    if (bridgeList.some(p => p.nodes && p.nodes.some(n => n.detected))) {
+      unlockAchievement("stress_det", "Accurate Stress Detector");
+    }
+    if (collapsedCount > 0) {
+      unlockAchievement("crumble_surv", "Crumbling Tile Survivor");
+    }
+    if (plasterStations.length > 0 && plasterStations.every(s => s.used)) {
+      unlockAchievement("plaster_master", "Lime Plaster Artisan");
+    }
+    if (saveData.completedLevels.length >= window.LEVELS.length) {
+      unlockAchievement("polaris_master", "Conqueror of All 5 Realms");
+    }
     if (levelIndex + 1 >= saveData.unlocked && levelIndex + 2 <= window.LEVELS.length) {
       saveData.unlocked = levelIndex + 2;
     }
