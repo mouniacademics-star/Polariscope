@@ -136,15 +136,26 @@ window.LEVELS = [
     portal: { x: 2050, y: 180 },
     platforms: [
       { x: 0, y: 540, w: 360, h: 160, type: "ice" },
-      { x: 430, y: 480, w: 180, h: 28, type: "ice" },
-      { x: 690, y: 410, w: 170, h: 28, type: "ice" },
-      { x: 930, y: 340, w: 200, h: 28, type: "ice" },
+      { x: 430, y: 480, w: 180, h: 28, type: "bridge" },
+      { x: 690, y: 410, w: 170, h: 28, type: "unstable" },
+      { x: 930, y: 340, w: 200, h: 28, type: "bridge" },
       { x: 1200, y: 430, w: 150, h: 28, type: "moving", moveX: 110, speed: 1.7 },
-      { x: 1450, y: 370, w: 210, h: 28, type: "ice" },
+      { x: 1450, y: 370, w: 210, h: 28, type: "bridge" },
       { x: 1720, y: 300, w: 150, h: 28, type: "moving", moveY: 75, speed: 1.9 },
       { x: 1930, y: 250, w: 270, h: 440, type: "ice" },
       // Key sanctuary
-      { x: 960, y: 215, w: 140, h: 24, type: "ice" }
+      { x: 960, y: 215, w: 140, h: 24, type: "bridge" }
+    ],
+    plasterStations: [
+      { x: 250, y: 540 },
+      { x: 1030, y: 340 },
+      { x: 1555, y: 370 },
+      { x: 2000, y: 250 }
+    ],
+    tutorials: [
+      { x: 520, y: 420, text: "Interconnected optical bridges" },
+      { x: 1030, y: 150, text: "Tune exact polarization angle" },
+      { x: 1555, y: 305, text: "Link all 4 mosaic nodes" }
     ],
     hazards: [
       { x: 360, y: 630, w: 1570, h: 50, type: "spikes" },
