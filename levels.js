@@ -74,17 +74,25 @@ window.LEVELS = [
     platforms: [
       { x: 0, y: 500, w: 360, h: 160 },
       { x: 430, y: 440, w: 150, h: 28, type: "unstable" },
-      { x: 650, y: 380, w: 140, h: 28, type: "moving", moveX: 120, speed: 1.6 },
+      { x: 650, y: 380, w: 160, h: 28, type: "bridge" },
+      { x: 880, y: 420, w: 140, h: 28, type: "moving", moveX: 80, speed: 1.6 },
       { x: 960, y: 470, w: 280, h: 180 },
-      { x: 1020, y: 330, w: 140, h: 24, type: "bridge" },
-      { x: 1320, y: 410, w: 150, h: 30, type: "moving", moveY: 90, speed: 1.8 },
+      { x: 1020, y: 330, w: 160, h: 24, type: "bridge" },
+      { x: 1320, y: 410, w: 150, h: 28, type: "moving", moveY: 90, speed: 1.8 },
       { x: 1550, y: 360, w: 240, h: 28, type: "bridge" },
       { x: 1870, y: 310, w: 280, h: 340 },
       // High bonus ledge
       { x: 480, y: 270, w: 120, h: 24, type: "unstable" }
     ],
     plasterStations: [
-      { x: 1140, y: 470 }
+      { x: 240, y: 500 },
+      { x: 1140, y: 470 },
+      { x: 1960, y: 310 }
+    ],
+    tutorials: [
+      { x: 505, y: 380, text: "Unstable! Crumble in 2.0s" },
+      { x: 1095, y: 270, text: "Align Polariscope nodes to solidify bridges" },
+      { x: 1140, y: 395, text: "Activate drying Lime Plaster stations" }
     ],
     hazards: [
       { x: 360, y: 590, w: 600, h: 50, type: "spikes" },
