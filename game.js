@@ -187,7 +187,13 @@
       phase: Math.random() * Math.PI * 2,
       triggered: false,
       broken: false,
-      timer: 0
+      timer: 0,
+      nodes: p.type === "bridge"
+        ? [
+            { rx: p.w * 0.3, detected: false },
+            { rx: p.w * 0.7, detected: false }
+          ]
+        : []
     }));
 
     plasterStations = (def.plasterStations || []).map(s => ({
@@ -575,6 +581,34 @@
       }
     }
 
+    // Interactive polariscope detection points on transparent bridges
+    if (polariscope.scanning) {
+      for (const plat of platforms) {
+        if (plat.type !== "bridge" || !plat.nodes) continue;
+        for (const node of plat.nodes) {
+          if (node.detected) continue;
+          const nx = plat.x + node.rx;
+          const ny = plat.y + plat.h / 2;
+          const dx = nx - px;
+          const dy = ny - py;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 260) {
+            const ang = Math.atan2(dy, dx);
+            let diff = Math.abs(ang - polariscope.angle);
+            if (diff > Math.PI) diff = Math.PI * 2 - diff;
+            if (diff < 0.42) {
+              node.detected = true;
+              score += 100;
+              window.soundFX.coin();
+              spawnParticles(nx, ny, "#38bdf8", 12, 130);
+              spawnParticles(nx, ny, "#fde047", 6, 95);
+              updateHUD();
+            }
+          }
+        }
+      }
+    }
+
     // Enemies
     for (const e of enemies) {
       if (!e.alive) continue;
@@ -803,14 +837,35 @@
         ctx.fillStyle = "#e0f2fe";
         ctx.fillRect(x, y, p.w, 8);
       } else if (p.type === "bridge") {
-        // Transparent glass Renaissance bridge
-        ctx.fillStyle = "rgba(186, 230, 253, 0.34)";
+        // Transparent glass Renaissance bridge with optical interference pattern
+        ctx.fillStyle = "rgba(186, 230, 253, 0.32)";
         ctx.fillRect(x, y, p.w, p.h);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+
+        // Diagonal optical pattern
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, p.w, p.h);
+        ctx.clip();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+        const sheenOff = (time * 28) % 36;
+        for (let ox = x - 36 + sheenOff; ox < x + p.w + 36; ox += 36) {
+          ctx.beginPath();
+          ctx.moveTo(ox, y);
+          ctx.lineTo(ox + 12, y);
+          ctx.lineTo(ox - 4, y + p.h);
+          ctx.lineTo(ox - 16, y + p.h);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Top specular rim & gilded frame
+        ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
         ctx.fillRect(x, y, p.w, 4);
-        ctx.strokeStyle = "rgba(253, 230, 138, 0.85)";
+        ctx.strokeStyle = "rgba(253, 230, 138, 0.88)";
         ctx.lineWidth = 2;
         ctx.strokeRect(x, y, p.w, p.h);
+
         // Glass pane dividers
         ctx.beginPath();
         for (let gx = x + 36; gx < x + p.w - 10; gx += 36) {
@@ -818,6 +873,22 @@
           ctx.lineTo(gx, y + p.h);
         }
         ctx.stroke();
+
+        // Interactive polariscope detection points
+        if (p.nodes) {
+          for (const node of p.nodes) {
+            const nx = x + node.rx;
+            const ny = y + p.h / 2;
+            const pulse = 0.6 + 0.4 * Math.sin(time * 5 + nx * 0.05);
+            ctx.beginPath();
+            ctx.arc(nx, ny, node.detected ? 5 : 5 + pulse * 2, 0, Math.PI * 2);
+            ctx.fillStyle = node.detected ? "#fde047" : polariscope.scanning ? "#f472b6" : "rgba(56, 189, 248, 0.7)";
+            ctx.fill();
+            ctx.strokeStyle = node.detected ? "#fef9c3" : "#e0f2fe";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        }
       } else if (p.type === "unstable") {
         // Cracked wooden scaffold plank
         ctx.fillStyle = p.triggered ? "#b45309" : "#92400e";
