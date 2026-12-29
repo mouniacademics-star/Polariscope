@@ -178,7 +178,7 @@
       lives = getStartingLives();
     }
 
-    platforms = def.platforms.map(p => ({
+    platforms = def.platforms.map((p, idx) => ({
       ...p,
       baseX: p.x,
       baseY: p.y,
@@ -188,6 +188,7 @@
       triggered: false,
       broken: false,
       timer: 0,
+      targetAngle: ((idx * 45) % 180) * (Math.PI / 180),
       nodes: p.type === "bridge"
         ? [
             { rx: p.w * 0.3, detected: false },
@@ -1352,14 +1353,26 @@
     ctx.restore();
   }
 
+  function getOpticalClarity(targetAngle) {
+    // Malus-law-style alignment: 1.0 when aligned (or +180°), 0.0 when perpendicular
+    return Math.pow(Math.abs(Math.cos(polariscope.angle - targetAngle)), 2);
+  }
+
   function drawStressLines() {
     if (!polariscope.scanning) return;
     ctx.save();
     for (const p of platforms) {
       if (p.broken) continue;
+      if (p.type !== "unstable" && p.type !== "bridge") continue;
+      const clarity = getOpticalClarity(p.targetAngle || 0);
+      const locked = clarity > 0.94;
+      const alpha = 0.12 + clarity * 0.85;
+
       if (p.type === "unstable") {
-        ctx.strokeStyle = `rgba(244, 114, 182, ${0.55 + 0.35 * Math.sin(time * 10)})`;
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = locked
+          ? `rgba(253, 224, 71, ${alpha})`
+          : `rgba(244, 114, 182, ${alpha})`;
+        ctx.lineWidth = locked ? 3 : 2;
         ctx.beginPath();
         for (let sx = p.x + 12; sx < p.x + p.w - 12; sx += 28) {
           ctx.moveTo(sx, p.y);
@@ -1368,13 +1381,22 @@
         }
         ctx.stroke();
       } else if (p.type === "bridge") {
-        ctx.strokeStyle = `rgba(56, 189, 248, ${0.5 + 0.3 * Math.sin(time * 6)})`;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = locked
+          ? `rgba(253, 224, 71, ${alpha})`
+          : `rgba(56, 189, 248, ${alpha})`;
+        ctx.lineWidth = locked ? 2.8 : 1.8;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y + p.h);
-        ctx.quadraticCurveTo(p.x + p.w / 2, p.y - 16, p.x + p.w, p.y + p.h);
+        ctx.quadraticCurveTo(p.x + p.w / 2, p.y - 16 - clarity * 8, p.x + p.w, p.y + p.h);
         ctx.stroke();
       }
+
+      // Show subtle target angle badge when scanning
+      const deg = Math.round(((p.targetAngle || 0) * 180) / Math.PI) % 180;
+      ctx.fillStyle = locked ? "#fde047" : `rgba(226, 232, 240, ${0.4 + clarity * 0.5})`;
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(locked ? `★ ${deg}°` : `${deg}°`, p.x + p.w / 2, p.y - 8);
     }
     ctx.restore();
   }
