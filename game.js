@@ -178,7 +178,7 @@
       lives = getStartingLives();
     }
 
-    platforms = def.platforms.map((p, idx) => ({
+    platforms = def.platforms.map(p => ({
       ...p,
       baseX: p.x,
       baseY: p.y,
@@ -188,7 +188,7 @@
       triggered: false,
       broken: false,
       timer: 0,
-      targetAngle: ((idx * 45) % 180) * (Math.PI / 180),
+      optAngle: p.type === "bridge" ? ((p.x * 0.013) % Math.PI) : 0,
       nodes: p.type === "bridge"
         ? [
             { rx: p.w * 0.3, detected: false },
@@ -1353,26 +1353,21 @@
     ctx.restore();
   }
 
-  function getOpticalClarity(targetAngle) {
-    // Malus-law-style alignment: 1.0 when aligned (or +180°), 0.0 when perpendicular
-    return Math.pow(Math.abs(Math.cos(polariscope.angle - targetAngle)), 2);
+  function getOpticalAlignment(platAngle) {
+    // Polarization is 180-degree symmetric (mod PI)
+    let diff = Math.abs((polariscope.angle - platAngle) % Math.PI);
+    if (diff > Math.PI / 2) diff = Math.PI - diff;
+    return Math.max(0, 1 - diff / (Math.PI / 2));
   }
 
   function drawStressLines() {
-    if (!polariscope.scanning) return;
     ctx.save();
     for (const p of platforms) {
       if (p.broken) continue;
-      if (p.type !== "unstable" && p.type !== "bridge") continue;
-      const clarity = getOpticalClarity(p.targetAngle || 0);
-      const locked = clarity > 0.94;
-      const alpha = 0.12 + clarity * 0.85;
-
       if (p.type === "unstable") {
-        ctx.strokeStyle = locked
-          ? `rgba(253, 224, 71, ${alpha})`
-          : `rgba(244, 114, 182, ${alpha})`;
-        ctx.lineWidth = locked ? 3 : 2;
+        if (!polariscope.scanning) continue;
+        ctx.strokeStyle = `rgba(244, 114, 182, ${0.55 + 0.35 * Math.sin(time * 10)})`;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         for (let sx = p.x + 12; sx < p.x + p.w - 12; sx += 28) {
           ctx.moveTo(sx, p.y);
@@ -1381,22 +1376,28 @@
         }
         ctx.stroke();
       } else if (p.type === "bridge") {
+        const align = getOpticalAlignment(p.optAngle);
+        const active = polariscope.scanning ? align : align * 0.35;
+        if (active < 0.25) continue;
+        const locked = polariscope.scanning && align > 0.85;
         ctx.strokeStyle = locked
-          ? `rgba(253, 224, 71, ${alpha})`
-          : `rgba(56, 189, 248, ${alpha})`;
-        ctx.lineWidth = locked ? 2.8 : 1.8;
+          ? `rgba(253, 224, 71, ${0.75 + 0.25 * Math.sin(time * 10)})`
+          : `rgba(56, 189, 248, ${active})`;
+        ctx.lineWidth = locked ? 3 : 2;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y + p.h);
-        ctx.quadraticCurveTo(p.x + p.w / 2, p.y - 16 - clarity * 8, p.x + p.w, p.y + p.h);
+        ctx.quadraticCurveTo(p.x + p.w / 2, p.y - 16 - active * 8, p.x + p.w, p.y + p.h);
         ctx.stroke();
-      }
 
-      // Show subtle target angle badge when scanning
-      const deg = Math.round(((p.targetAngle || 0) * 180) / Math.PI) % 180;
-      ctx.fillStyle = locked ? "#fde047" : `rgba(226, 232, 240, ${0.4 + clarity * 0.5})`;
-      ctx.font = "bold 10px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(locked ? `★ ${deg}°` : `${deg}°`, p.x + p.w / 2, p.y - 8);
+        // Show target angle hint when scanning and close
+        if (polariscope.scanning) {
+          const deg = Math.round(((p.optAngle * 180) / Math.PI + 180) % 180);
+          ctx.fillStyle = locked ? "#fde047" : "#bae6fd";
+          ctx.font = "bold 10px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(locked ? `LOCKED ${deg}°` : `TUNE ${deg}°`, p.x + p.w / 2, p.y - 20);
+        }
+      }
     }
     ctx.restore();
   }
