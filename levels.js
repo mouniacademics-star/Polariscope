@@ -249,6 +249,7 @@ window.LEVELS = [
     id: 5,
     name: "Polaris Citadel",
     biome: "citadel",
+    timeLimit: 90,
     width: 2520,
     height: 680,
     skyTop: "#090422",
@@ -262,17 +263,28 @@ window.LEVELS = [
     portal: { x: 2370, y: 200 },
     platforms: [
       { x: 0, y: 530, w: 300, h: 170 },
-      { x: 380, y: 470, w: 150, h: 28, type: "ice" },
+      { x: 380, y: 470, w: 150, h: 28, type: "bridge" },
       { x: 610, y: 405, w: 150, h: 28, type: "moving", moveX: 110, speed: 2.0 },
-      { x: 890, y: 345, w: 200, h: 28 },
-      { x: 930, y: 215, w: 130, h: 24, type: "ice" },
+      { x: 890, y: 345, w: 200, h: 28, type: "unstable" },
+      { x: 930, y: 215, w: 140, h: 24, type: "bridge" },
       { x: 1170, y: 430, w: 150, h: 28, type: "moving", moveY: 95, speed: 2.1 },
-      { x: 1410, y: 380, w: 260, h: 30 },
+      { x: 1410, y: 380, w: 260, h: 28, type: "bridge" },
       { x: 1750, y: 325, w: 160, h: 28, type: "moving", moveX: 120, speed: 2.1 },
-      { x: 2060, y: 270, w: 140, h: 28, type: "ice" },
+      { x: 2060, y: 270, w: 150, h: 28, type: "bridge" },
       { x: 2260, y: 270, w: 260, h: 420 },
       // Second key spire
-      { x: 1475, y: 235, w: 130, h: 24 }
+      { x: 1475, y: 235, w: 130, h: 24, type: "unstable" }
+    ],
+    plasterStations: [
+      { x: 220, y: 530 },
+      { x: 990, y: 345 },
+      { x: 1540, y: 380 },
+      { x: 2320, y: 270 }
+    ],
+    tutorials: [
+      { x: 160, y: 440, text: "Finale: Activate the Polaris Mosaic Network!" },
+      { x: 1540, y: 315, text: "Verify all bridges & collect 2 Golden Keys" },
+      { x: 2135, y: 205, text: "Final Stress-Line Lock before the Portal" }
     ],
     hazards: [
       { x: 300, y: 630, w: 1960, h: 50, type: "spikes" },
