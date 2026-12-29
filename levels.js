@@ -3,6 +3,8 @@ window.LEVELS = [
   {
     id: 1,
     name: "Whispering Meadows",
+    difficulty: "Beginner",
+    description: "Guided scaffolds, simple glass bridges, and your first polariscope.",
     biome: "meadow",
     width: 1920,
     height: 620,
@@ -59,6 +61,8 @@ window.LEVELS = [
   {
     id: 2,
     name: "Amber Canyon",
+    difficulty: "Moderate",
+    description: "Multiple optical nodes, 2s crumbling planks, and drying lime plaster.",
     biome: "canyon",
     width: 2150,
     height: 640,
@@ -122,6 +126,8 @@ window.LEVELS = [
   {
     id: 3,
     name: "Frostpeak Spire",
+    difficulty: "Challenging",
+    description: "Interconnected polariscopes, icy ledges, and 4 complex bridges.",
     biome: "frost",
     width: 2200,
     height: 680,
@@ -185,6 +191,8 @@ window.LEVELS = [
   {
     id: 4,
     name: "Ember Cavern",
+    difficulty: "Intense",
+    description: "60s countdown over lava pits with unstable scaffolds and plaster.",
     biome: "ember",
     timeLimit: 60,
     width: 2350,
@@ -248,6 +256,8 @@ window.LEVELS = [
   {
     id: 5,
     name: "Polaris Citadel",
+    difficulty: "Master",
+    description: "Final 90s trial: 4 mosaic stations, 2 keys, and disappearing paths.",
     biome: "citadel",
     timeLimit: 90,
     width: 2520,

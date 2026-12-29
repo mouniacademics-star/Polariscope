@@ -25,6 +25,7 @@
 
   const overlays = {
     title: document.getElementById("overlay-title"),
+    levels: document.getElementById("overlay-levels"),
     instructions: document.getElementById("overlay-instructions"),
     settings: document.getElementById("overlay-settings"),
     exit: document.getElementById("overlay-exit"),
@@ -33,6 +34,7 @@
     gameover: document.getElementById("overlay-gameover"),
     victory: document.getElementById("overlay-victory")
   };
+  const levelSelectCards = document.getElementById("level-select-cards");
 
   const btnMenuMusic = document.getElementById("btn-menu-music");
   const btnMenuSound = document.getElementById("btn-menu-sound");
@@ -101,11 +103,13 @@
         const parsed = JSON.parse(raw);
         return {
           unlocked: Math.min(window.LEVELS.length, Math.max(1, parsed.unlocked || 1)),
-          bestScore: parsed.bestScore || 0
+          bestScore: parsed.bestScore || 0,
+          levelBest: parsed.levelBest || {},
+          levelStars: parsed.levelStars || {}
         };
       }
     } catch {}
-    return { unlocked: 1, bestScore: 0 };
+    return { unlocked: 1, bestScore: 0, levelBest: {}, levelStars: {} };
   }
   function persistSave() {
     try {
@@ -146,18 +150,40 @@
   }
 
   function renderLevelGrid() {
-    levelGrid.innerHTML = "";
+    if (!levelSelectCards) return;
+    levelSelectCards.innerHTML = "";
     window.LEVELS.forEach((lvl, idx) => {
-      const btn = document.createElement("button");
       const locked = idx + 1 > saveData.unlocked;
-      btn.className = "level-card" + (locked ? " locked" : "");
-      btn.disabled = locked;
-      btn.innerHTML = `<span class="lvl-num">${locked ? "🔒" : lvl.id}</span><span>${lvl.name.split(" ")[0]}</span>`;
-      btn.addEventListener("click", () => {
-        window.soundFX.unlock();
-        startGame(idx);
-      });
-      levelGrid.appendChild(btn);
+      const best = (saveData.levelBest && saveData.levelBest[lvl.id]) || 0;
+      const stars = (saveData.levelStars && saveData.levelStars[lvl.id]) || 0;
+      const starStr = "★".repeat(stars) + "☆".repeat(Math.max(0, 3 - stars));
+
+      const card = document.createElement("div");
+      card.className = "ls-card" + (locked ? " locked" : "");
+      card.innerHTML = `
+        <div class="ls-preview" style="background:linear-gradient(180deg, ${lvl.skyTop} 0%, ${lvl.skyBottom} 70%, ${lvl.groundTop} 100%);">
+          <span class="ls-badge-num">LVL ${lvl.id}</span>
+          <span class="ls-status ${locked ? "lock" : "open"}">${locked ? "🔒 Locked" : "✓ Open"}</span>
+        </div>
+        <div class="ls-body">
+          <div class="ls-diff">${lvl.difficulty || "Adventure"}</div>
+          <div class="ls-name">${lvl.name}</div>
+          <div class="ls-desc">${lvl.description || ""}</div>
+          <div class="ls-meta">
+            <span class="ls-stars" title="${stars}/3 Stars">${starStr}</span>
+            <span class="ls-best">${best > 0 ? best : "—"}</span>
+          </div>
+          <button class="ls-play" ${locked ? "disabled" : ""}>${locked ? "Locked" : "Play"}</button>
+        </div>
+      `;
+      const playBtn = card.querySelector(".ls-play");
+      if (!locked && playBtn) {
+        playBtn.addEventListener("click", () => {
+          window.soundFX.unlock();
+          startGame(idx);
+        });
+      }
+      levelSelectCards.appendChild(card);
     });
   }
 
@@ -324,6 +350,15 @@
   function completeLevel() {
     window.soundFX.portal();
     score += 250 + lives * 50;
+    const earnedStars = gems.length > 0 && gemsCollected >= gems.length ? 3 : gemsCollected >= 1 ? 2 : 1;
+    if (!saveData.levelBest) saveData.levelBest = {};
+    if (!saveData.levelStars) saveData.levelStars = {};
+    if (score > (saveData.levelBest[level.id] || 0)) {
+      saveData.levelBest[level.id] = score;
+    }
+    if (earnedStars > (saveData.levelStars[level.id] || 0)) {
+      saveData.levelStars[level.id] = earnedStars;
+    }
     if (score > saveData.bestScore) {
       saveData.bestScore = score;
     }
@@ -1736,8 +1771,9 @@
   document.getElementById("btn-play").addEventListener("click", () => startGame(0));
   document.getElementById("btn-levels-toggle").addEventListener("click", () => {
     renderLevelGrid();
-    levelGrid.hidden = !levelGrid.hidden;
+    showOverlay("levels");
   });
+  document.getElementById("btn-levels-back").addEventListener("click", goToMenu);
   document.getElementById("btn-resume").addEventListener("click", togglePause);
   document.getElementById("btn-pause-restart").addEventListener("click", () => {
     loadLevel(levelIndex, true);
@@ -1799,7 +1835,7 @@
     goToMenu();
   });
   document.getElementById("btn-reset-progress").addEventListener("click", () => {
-    saveData = { unlocked: 1, bestScore: 0 };
+    saveData = { unlocked: 1, bestScore: 0, levelBest: {}, levelStars: {} };
     persistSave();
     renderLevelGrid();
   });
