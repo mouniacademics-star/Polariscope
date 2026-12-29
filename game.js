@@ -1115,20 +1115,21 @@
   function drawPolariscopeBeam() {
     const px = player.x + player.w / 2;
     const py = player.y + player.h / 2 - 4;
-    const len = polariscope.scanning ? 260 : 120;
+    const len = polariscope.scanning ? 270 : 130;
     const spread = polariscope.scanning ? 0.34 : 0.16;
 
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(polariscope.angle);
 
+    // Light cone
     const grad = ctx.createLinearGradient(0, 0, len, 0);
     if (polariscope.scanning) {
-      grad.addColorStop(0, "rgba(56, 189, 248, 0.38)");
-      grad.addColorStop(0.6, "rgba(192, 132, 252, 0.2)");
+      grad.addColorStop(0, "rgba(56, 189, 248, 0.42)");
+      grad.addColorStop(0.55, "rgba(192, 132, 252, 0.24)");
       grad.addColorStop(1, "rgba(253, 224, 71, 0)");
     } else {
-      grad.addColorStop(0, "rgba(253, 224, 71, 0.2)");
+      grad.addColorStop(0, "rgba(253, 224, 71, 0.22)");
       grad.addColorStop(1, "rgba(56, 189, 248, 0)");
     }
 
@@ -1139,12 +1140,115 @@
     ctx.closePath();
     ctx.fill();
 
-    // Subtle lens reticle at tip
-    ctx.strokeStyle = polariscope.scanning ? "rgba(244, 114, 182, 0.75)" : "rgba(253, 224, 71, 0.45)";
-    ctx.lineWidth = 1.5;
+    // Mounted brass & lime-plaster lens barrel
+    ctx.fillStyle = "#fef3c7";
+    ctx.fillRect(6, -5, 16, 10);
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(6, -5, 16, 10);
+    // Optical lens tip
+    ctx.fillStyle = polariscope.scanning ? "#38bdf8" : "#bae6fd";
     ctx.beginPath();
-    ctx.arc(len * 0.72, 0, polariscope.scanning ? 10 : 5, 0, Math.PI * 2);
+    ctx.ellipse(23, 0, 3.5, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Optical mirror reflection sparks
+    if (polariscope.scanning) {
+      ctx.strokeStyle = "rgba(244, 114, 182, 0.8)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(len * 0.65, 0, 12, time * 5, time * 5 + Math.PI * 1.2);
+      ctx.stroke();
+    }
+
+    // Directional chevron at tip
+    ctx.fillStyle = polariscope.scanning ? "#f472b6" : "#fde047";
+    ctx.beginPath();
+    ctx.moveTo(len * 0.78, 0);
+    ctx.lineTo(len * 0.78 - 7, -4);
+    ctx.lineTo(len * 0.78 - 7, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawPolariscopeInstrument() {
+    const cx = VIEW_W - 62;
+    const cy = VIEW_H - 62;
+    const r = 44;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer plaster-mosaic base ring
+    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mosaic tesserae pattern around bezel
+    const tiles = 12;
+    for (let i = 0; i < tiles; i++) {
+      const a0 = (i / tiles) * Math.PI * 2;
+      const a1 = ((i + 0.78) / tiles) * Math.PI * 2;
+      ctx.strokeStyle = i % 3 === 0 ? "#fde047" : i % 3 === 1 ? "#38bdf8" : "#fef3c7";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, a0, a1);
+      ctx.stroke();
+    }
+
+    // Rotating optical lens & dual mirrors
+    ctx.save();
+    ctx.rotate(polariscope.angle);
+
+    // Crossed polarizer bars
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-r + 12, 0);
+    ctx.lineTo(r - 12, 0);
+    ctx.moveTo(0, -r + 14);
+    ctx.lineTo(0, r - 14);
     ctx.stroke();
+
+    // Optical mirrors at 45 degrees
+    ctx.fillStyle = "#e0f2fe";
+    ctx.fillRect(-16, -2, 10, 4);
+    ctx.fillRect(6, -2, 10, 4);
+
+    // Directional needle
+    ctx.fillStyle = polariscope.scanning ? "#f472b6" : "#fbbf24";
+    ctx.beginPath();
+    ctx.moveTo(r - 10, 0);
+    ctx.lineTo(r - 20, -6);
+    ctx.lineTo(r - 20, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Glowing central stress-line detector lens
+    const pulse = polariscope.scanning ? 0.65 + 0.35 * Math.sin(time * 12) : 0.4;
+    ctx.fillStyle = polariscope.scanning
+      ? `rgba(244, 114, 182, ${pulse})`
+      : "rgba(56, 189, 248, 0.45)";
+    ctx.shadowColor = polariscope.scanning ? "#f472b6" : "#38bdf8";
+    ctx.shadowBlur = polariscope.scanning ? 16 : 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Cardinal direction indicators
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "bold 9px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("N", 0, -r + 9);
+    ctx.fillText("S", 0, r - 9);
+    ctx.fillText("E", r - 9, 0);
+    ctx.fillText("W", -r + 9, 0);
 
     ctx.restore();
   }
@@ -1241,6 +1345,10 @@
     drawParticles();
 
     ctx.restore();
+
+    if (mode === "playing" || mode === "paused") {
+      drawPolariscopeInstrument();
+    }
 
     if (settings.showFps) {
       ctx.save();
