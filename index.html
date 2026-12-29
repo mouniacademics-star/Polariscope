@@ -108,27 +108,30 @@
         </div>
       </div>
 
-      <!-- Instructions Overlay -->
+      <!-- Interactive Tutorial / Instructions Overlay -->
       <div class="overlay" id="overlay-instructions">
         <div class="panel">
-          <div class="eyebrow">HOW TO PLAY</div>
-          <h2>Instructions</h2>
-          <ul class="instructions-list">
-            <li><span>Move</span> <span><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd></span></li>
-            <li><span>Jump</span> <span><kbd>W</kbd><kbd>↑</kbd> or <kbd>Space</kbd></span></li>
-            <li><span>Pause / Resume</span> <span><kbd>P</kbd> or <kbd>Esc</kbd></span></li>
-            <li><span>Restart Level</span> <span><kbd>R</kbd></span></li>
-            <li><span>Defeat Enemies</span> <span>Jump on top of them</span></li>
-            <li><span>Unlock Portal</span> <span>Collect all golden keys (⚷)</span></li>
-            <li><span>Polariscope Aim</span> <span>Mouse move or <kbd>Q</kbd><kbd>E</kbd></span></li>
-            <li><span>Stress-Line Scan</span> <span>Hold <kbd>Shift</kbd> / Right-Click</span></li>
-            <li><span>Mosaic Network</span> <span><kbd>F</kbd> or Left-Click near node</span></li>
-            <li><span>Drop Bridge</span> <span><kbd>S</kbd> or <kbd>↓</kbd></span></li>
-          </ul>
-          <p class="subtitle" style="margin-top:12px;">
-            On mobile or tablet, use the on-screen touch buttons below the game canvas.
+          <div class="eyebrow">INTERACTIVE TUTORIAL</div>
+          <h2 id="tut-title">Polariscope Rotation</h2>
+          <div id="tut-step-dots" style="display:flex;justify-content:center;gap:6px;margin-bottom:12px;"></div>
+          <p class="subtitle" id="tut-body" style="min-height:66px;">
+            Move your mouse or press Q / E (or tap the HUD ⟳ button) to rotate the polariscope lens smoothly around your explorer.
           </p>
-          <button class="btn btn-primary" id="btn-instructions-back">Back to Menu</button>
+          <div class="stats-row" style="margin-bottom:14px;">
+            <div class="stat">
+              <span class="stat-label">Controls</span>
+              <span class="stat-val" id="tut-keys" style="font-size:1rem;color:#38bdf8;">Mouse · Q / E</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Step</span>
+              <span class="stat-val" id="tut-counter" style="font-size:1rem;">1 / 6</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-secondary" id="btn-tut-prev">◀ Prev</button>
+            <button class="btn btn-primary" id="btn-tut-next">Next ▶</button>
+            <button class="btn btn-ghost" id="btn-instructions-back">Back to Menu</button>
+          </div>
         </div>
       </div>
 

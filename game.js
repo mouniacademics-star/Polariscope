@@ -2046,8 +2046,70 @@
     });
   }
 
+  const TUTORIAL_STEPS = [
+    {
+      title: "Polariscope Rotation",
+      keys: "Mouse · Q / E · ⟳",
+      body: "Aim your polariscope lens smoothly with the mouse, press Q / E to rotate manually, or click the HUD ⟳ button to step +15°. Click ⌖ to reset to 0°."
+    },
+    {
+      title: "Optical Alignment",
+      keys: "cos²(Δθ) Tuning",
+      body: "Each transparent bridge has its own hidden polarization angle. Rotate your lens until the live readout hits >88% and the lens is positioned near the bridge."
+    },
+    {
+      title: "Stress-Line Detection",
+      keys: "Hold Shift · Right-Click",
+      body: "Hold Shift or Right-Click to project the polarized scan beam. Hidden cyan tension arcs and interference fringes glow brighter as your alignment improves."
+    },
+    {
+      title: "Transparent Bridge Navigation",
+      keys: "Scan → Cross · S / ↓ Drop",
+      body: "Unverified glass bridges are dashed and non-solid. Lock their stress lines to solidify a gilded safe pathway. Press S or ↓ on a verified bridge to drop through."
+    },
+    {
+      title: "Crumbling Floor Tiles",
+      keys: "2.0s Warning Timer",
+      body: "Stepping on a cracked wooden scaffold starts an exact 2.0-second countdown bar with flashing warnings and falling dust. Move quickly before it collapses!"
+    },
+    {
+      title: "Drying Lime Plaster Hazards",
+      keys: "F · Left-Click",
+      body: "Visit glowing Lime Plaster Stations and press F or Left-Click to activate them before time runs out. Active stations link together into a golden mosaic network to the Portal."
+    }
+  ];
+  let tutIndex = 0;
+
+  function renderTutorialStep() {
+    const step = TUTORIAL_STEPS[tutIndex];
+    const tTitle = document.getElementById("tut-title");
+    const tBody = document.getElementById("tut-body");
+    const tKeys = document.getElementById("tut-keys");
+    const tCounter = document.getElementById("tut-counter");
+    const tDots = document.getElementById("tut-step-dots");
+    if (tTitle) tTitle.textContent = step.title;
+    if (tBody) tBody.textContent = step.body;
+    if (tKeys) tKeys.textContent = step.keys;
+    if (tCounter) tCounter.textContent = `${tutIndex + 1} / ${TUTORIAL_STEPS.length}`;
+    if (tDots) {
+      tDots.innerHTML = TUTORIAL_STEPS.map((_, i) =>
+        `<span style="width:9px;height:9px;border-radius:50%;background:${i === tutIndex ? "#fbbf24" : "rgba(148,163,184,0.35)"};display:inline-block;"></span>`
+      ).join("");
+    }
+  }
+
   document.getElementById("btn-instructions").addEventListener("click", () => {
+    tutIndex = 0;
+    renderTutorialStep();
     showOverlay("instructions");
+  });
+  document.getElementById("btn-tut-prev").addEventListener("click", () => {
+    tutIndex = (tutIndex - 1 + TUTORIAL_STEPS.length) % TUTORIAL_STEPS.length;
+    renderTutorialStep();
+  });
+  document.getElementById("btn-tut-next").addEventListener("click", () => {
+    tutIndex = (tutIndex + 1) % TUTORIAL_STEPS.length;
+    renderTutorialStep();
   });
   document.getElementById("btn-instructions-back").addEventListener("click", goToMenu);
 
