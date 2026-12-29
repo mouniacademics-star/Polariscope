@@ -136,6 +136,7 @@
   let ambientParticles = [];
   let keysCollected = 0;
   let gemsCollected = 0;
+  let levelTimer = null;
 
   function showOverlay(name) {
     Object.values(overlays).forEach(el => el.classList.remove("active"));
@@ -218,6 +219,7 @@
 
     keysCollected = 0;
     gemsCollected = 0;
+    levelTimer = def.timeLimit ? def.timeLimit : null;
     particles = [];
     shakeTime = 0;
 
@@ -361,6 +363,16 @@
     }
 
     if (mode !== "playing") return;
+
+    if (levelTimer !== null) {
+      levelTimer = Math.max(0, levelTimer - dt);
+      if (levelTimer <= 0) {
+        mode = "gameover";
+        gameoverScore.textContent = score;
+        showOverlay("gameover");
+        return;
+      }
+    }
 
     if (shakeTime > 0) {
       shakeTime = Math.max(0, shakeTime - dt);
@@ -1196,6 +1208,16 @@
 
   function activateMosaicNetwork() {
     if (mode !== "playing") return;
+
+    if (levelTimer !== null) {
+      levelTimer = Math.max(0, levelTimer - dt);
+      if (levelTimer <= 0) {
+        mode = "gameover";
+        gameoverScore.textContent = score;
+        showOverlay("gameover");
+        return;
+      }
+    }
     const px = player.x + player.w / 2;
     const py = player.y + player.h / 2;
     let activatedAny = false;
@@ -1544,6 +1566,24 @@
       drawPolariscopeInstrument();
     }
 
+    if (levelTimer !== null && (mode === "playing" || mode === "paused")) {
+      const secs = Math.ceil(levelTimer);
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.strokeStyle = secs <= 15 ? "#f43f5e" : "#fbbf24";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(VIEW_W / 2 - 46, 12, 92, 30, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = secs <= 15 ? "#fda4af" : "#fef08a";
+      ctx.font = "bold 15px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`⏱ ${secs}s`, VIEW_W / 2, 27);
+      ctx.restore();
+    }
+
     if (settings.showFps) {
       ctx.save();
       ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
@@ -1646,6 +1686,16 @@
   });
   canvas.addEventListener("mousedown", e => {
     if (mode !== "playing") return;
+
+    if (levelTimer !== null) {
+      levelTimer = Math.max(0, levelTimer - dt);
+      if (levelTimer <= 0) {
+        mode = "gameover";
+        gameoverScore.textContent = score;
+        showOverlay("gameover");
+        return;
+      }
+    }
     if (e.button === 2) {
       keys.scan = true;
     } else if (e.button === 0) {

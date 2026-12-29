@@ -186,6 +186,7 @@ window.LEVELS = [
     id: 4,
     name: "Ember Cavern",
     biome: "ember",
+    timeLimit: 60,
     width: 2350,
     height: 660,
     skyTop: "#1a0505",
@@ -209,7 +210,14 @@ window.LEVELS = [
       { x: 2070, y: 360, w: 280, h: 310 }
     ],
     plasterStations: [
-      { x: 1310, y: 455 }
+      { x: 210, y: 520 },
+      { x: 1310, y: 455 },
+      { x: 2130, y: 360 }
+    ],
+    tutorials: [
+      { x: 180, y: 430, text: "60s Timer! Move fast across the Ember Cavern" },
+      { x: 750, y: 345, text: "Align lens before plaster hardens" },
+      { x: 1895, y: 295, text: "Unstable scaffold — keep moving!" }
     ],
     hazards: [
       { x: 320, y: 605, w: 830, h: 55, type: "lava" },
