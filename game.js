@@ -18,6 +18,12 @@
   const hudScore = document.getElementById("hud-score");
   const hudKeys = document.getElementById("hud-keys");
   const hudAngle = document.getElementById("hud-angle");
+  const hudTimer = document.getElementById("hud-timer");
+  const hudTimerPill = document.getElementById("hud-timer-pill");
+  const hudBridges = document.getElementById("hud-bridges");
+  const hudPlaster = document.getElementById("hud-plaster");
+  const hudCrumble = document.getElementById("hud-crumble");
+  const hudCrumblePill = document.getElementById("hud-crumble-pill");
   const hudLevel = document.getElementById("hud-level");
   const btnMute = document.getElementById("btn-mute");
   const btnRestart = document.getElementById("btn-restart");
@@ -307,6 +313,32 @@
     hudScore.textContent = score;
     hudKeys.textContent = `${keysCollected}/${levelKeys.length}`;
     if (hudAngle) hudAngle.textContent = `${Math.round(((polariscope.angle * 180) / Math.PI + 360) % 360)}°`;
+    if (hudTimerPill && hudTimer) {
+      if (levelTimer !== null) {
+        hudTimerPill.style.display = "inline-flex";
+        hudTimer.textContent = `${Math.ceil(levelTimer)}s`;
+      } else {
+        hudTimerPill.style.display = "none";
+      }
+    }
+    if (hudBridges) {
+      const bridgeList = platforms.filter(p => p.type === "bridge");
+      const solved = bridgeList.filter(p => p.optSolved).length;
+      hudBridges.textContent = `${solved}/${bridgeList.length}`;
+    }
+    if (hudPlaster) {
+      const used = plasterStations.filter(s => s.used).length;
+      hudPlaster.textContent = `${used}/${plasterStations.length}`;
+    }
+    if (hudCrumblePill && hudCrumble) {
+      const activeUnstable = platforms.find(p => p.type === "unstable" && p.triggered && !p.broken);
+      if (activeUnstable) {
+        hudCrumblePill.style.display = "inline-flex";
+        hudCrumble.textContent = `${Math.max(0, 2.0 - activeUnstable.timer).toFixed(1)}s`;
+      } else {
+        hudCrumblePill.style.display = "none";
+      }
+    }
     hudLevel.textContent = `Level ${level.id} · ${level.name}`;
   }
 
@@ -471,6 +503,18 @@
     polariscope.scanning = keys.scan;
     if (hudAngle) {
       hudAngle.textContent = `${Math.round(((polariscope.angle * 180) / Math.PI + 360) % 360)}°`;
+    }
+    if (hudTimerPill && hudTimer && levelTimer !== null) {
+      hudTimer.textContent = `${Math.ceil(levelTimer)}s`;
+    }
+    if (hudCrumblePill && hudCrumble) {
+      const activeUnstable = platforms.find(p => p.type === "unstable" && p.triggered && !p.broken);
+      if (activeUnstable) {
+        hudCrumblePill.style.display = "inline-flex";
+        hudCrumble.textContent = `${Math.max(0, 2.0 - activeUnstable.timer).toFixed(1)}s`;
+      } else {
+        hudCrumblePill.style.display = "none";
+      }
     }
 
     // Move platforms & update unstable scaffold floors
