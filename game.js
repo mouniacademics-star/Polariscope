@@ -466,7 +466,7 @@
 
     for (const plat of platforms) {
       if (plat.broken) continue;
-      if (plat.type === "bridge" && keys.down && player.onGround) continue;
+      if (plat.type === "bridge" && (!plat.optSolved || (keys.down && player.onGround))) continue;
       if (rectsOverlap(player, plat)) {
         if (player.vx > 0) {
           player.x = plat.x - player.w;
@@ -485,7 +485,7 @@
 
     for (const plat of platforms) {
       if (plat.broken) continue;
-      if (plat.type === "bridge" && keys.down && player.onGround) continue;
+      if (plat.type === "bridge" && (!plat.optSolved || (keys.down && player.onGround))) continue;
       if (rectsOverlap(player, plat)) {
         if (player.vy >= 0) {
           player.y = plat.y - player.h;
@@ -839,8 +839,11 @@
         ctx.fillStyle = "#e0f2fe";
         ctx.fillRect(x, y, p.w, 8);
       } else if (p.type === "bridge") {
-        // Transparent glass Renaissance bridge with optical interference pattern
-        ctx.fillStyle = "rgba(186, 230, 253, 0.32)";
+        // Transparent glass Renaissance bridge — solidifies when optically verified
+        const verified = p.optSolved;
+        ctx.fillStyle = verified
+          ? "rgba(186, 230, 253, 0.42)"
+          : "rgba(186, 230, 253, 0.14)";
         ctx.fillRect(x, y, p.w, p.h);
 
         // Diagonal optical pattern
@@ -848,7 +851,9 @@
         ctx.beginPath();
         ctx.rect(x, y, p.w, p.h);
         ctx.clip();
-        ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+        ctx.fillStyle = verified
+          ? "rgba(255, 255, 255, 0.22)"
+          : "rgba(255, 255, 255, 0.08)";
         const sheenOff = (time * 28) % 36;
         for (let ox = x - 36 + sheenOff; ox < x + p.w + 36; ox += 36) {
           ctx.beginPath();
@@ -861,20 +866,32 @@
         }
         ctx.restore();
 
-        // Top specular rim & gilded frame
-        ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
+        // Top specular rim & gilded frame (dashed when unverified)
+        ctx.save();
+        if (!verified) ctx.setLineDash([7, 5]);
+        ctx.fillStyle = verified ? "rgba(253, 224, 71, 0.65)" : "rgba(255, 255, 255, 0.25)";
         ctx.fillRect(x, y, p.w, 4);
-        ctx.strokeStyle = "rgba(253, 230, 138, 0.88)";
+        ctx.strokeStyle = verified ? "rgba(253, 224, 138, 0.95)" : "rgba(148, 163, 184, 0.55)";
         ctx.lineWidth = 2;
         ctx.strokeRect(x, y, p.w, p.h);
+        ctx.restore();
 
         // Glass pane dividers
+        ctx.strokeStyle = verified ? "rgba(253, 230, 138, 0.75)" : "rgba(148, 163, 184, 0.3)";
         ctx.beginPath();
         for (let gx = x + 36; gx < x + p.w - 10; gx += 36) {
           ctx.moveTo(gx, y);
           ctx.lineTo(gx, y + p.h);
         }
         ctx.stroke();
+
+        // Safe / Uncalibrated indicator
+        if (!verified && !polariscope.scanning) {
+          ctx.fillStyle = "rgba(186, 230, 253, 0.78)";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("SCAN TO SOLIDIFY", x + p.w / 2, y - 8);
+        }
 
         // Interactive polariscope detection points
         if (p.nodes) {
