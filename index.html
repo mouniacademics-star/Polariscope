@@ -200,16 +200,25 @@
       <!-- Level Complete Overlay -->
       <div class="overlay" id="overlay-level-clear">
         <div class="panel panel-sm">
-          <div class="eyebrow success">REALM CLEARED</div>
+          <div class="eyebrow success shimmer">CONGRATULATIONS!</div>
           <h2 id="clear-title">Level Complete!</h2>
-          <div class="stats-row">
-            <div class="stat">
-              <span class="stat-label">Score</span>
+          <div id="clear-stars" style="font-size:1.75rem;color:#fbbf24;letter-spacing:4px;margin-bottom:10px;">★★★</div>
+          <div class="stats-row" style="flex-wrap:wrap;gap:8px;">
+            <div class="stat" style="min-width:110px;">
+              <span class="stat-label">Final Score</span>
               <span class="stat-val" id="clear-score">0</span>
             </div>
-            <div class="stat">
+            <div class="stat" style="min-width:110px;">
+              <span class="stat-label">Stress Lines</span>
+              <span class="stat-val" id="clear-stress">0/0</span>
+            </div>
+            <div class="stat" style="min-width:110px;">
               <span class="stat-label">Gems</span>
               <span class="stat-val" id="clear-gems">0/0</span>
+            </div>
+            <div class="stat" style="min-width:110px;">
+              <span class="stat-label">Time Left</span>
+              <span class="stat-val" id="clear-time">—</span>
             </div>
           </div>
           <div class="btn-col">

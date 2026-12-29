@@ -84,8 +84,11 @@
   const levelGrid = document.getElementById("level-grid");
   const pauseLevelName = document.getElementById("pause-level-name");
   const clearTitle = document.getElementById("clear-title");
+  const clearStars = document.getElementById("clear-stars");
   const clearScore = document.getElementById("clear-score");
+  const clearStress = document.getElementById("clear-stress");
   const clearGems = document.getElementById("clear-gems");
+  const clearTime = document.getElementById("clear-time");
   const gameoverScore = document.getElementById("gameover-score");
   const victoryScore = document.getElementById("victory-score");
   const victoryBest = document.getElementById("victory-best");
@@ -442,9 +445,14 @@
       showOverlay("victory");
     } else {
       mode = "clear";
+      const bridgeList = platforms.filter(p => p.type === "bridge");
+      const solved = bridgeList.filter(p => p.optSolved).length;
       clearTitle.textContent = `${level.name} Cleared!`;
+      if (clearStars) clearStars.textContent = "★".repeat(earnedStars) + "☆".repeat(Math.max(0, 3 - earnedStars));
       clearScore.textContent = score;
+      if (clearStress) clearStress.textContent = `${solved}/${bridgeList.length}`;
       clearGems.textContent = `${gemsCollected}/${gems.length}`;
+      if (clearTime) clearTime.textContent = levelTimer !== null ? `${Math.ceil(levelTimer)}s` : "∞";
       showOverlay("clear");
     }
   }
