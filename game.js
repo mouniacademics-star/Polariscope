@@ -808,7 +808,7 @@
     ctx.closePath();
     ctx.fill();
 
-    // Ambient particles
+    // Ambient particles (drifting dust, embers, snow, pollen, stars)
     for (const p of ambientParticles) {
       const a = p.alpha * (0.65 + 0.35 * Math.sin(p.twinkle));
       ctx.fillStyle = level.ambient === "ember" ? `rgba(251,146,60,${a})` :
@@ -818,6 +818,13 @@
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // Subtle atmospheric vignette framing the dome
+    const vig = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.38, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.65);
+    vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vig.addColorStop(1, "rgba(5, 8, 20, 0.38)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
 
   function drawRenaissanceBackdrop() {
