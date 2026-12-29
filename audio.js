@@ -1,8 +1,11 @@
-// Lightweight Web Audio API sound synthesizer — zero external assets.
+// Lightweight Web Audio API sound synthesizer & ambient music — zero external assets.
 class SoundFX {
   constructor() {
     this.ctx = null;
-    this.muted = false;
+    this.muted = false;       // SFX mute
+    this.musicEnabled = true; // Background music toggle
+    this.musicTimer = null;
+    this.musicStep = 0;
   }
 
   unlock() {
@@ -15,11 +18,63 @@ class SoundFX {
     if (this.ctx && this.ctx.state === "suspended") {
       this.ctx.resume().catch(() => {});
     }
+    if (this.musicEnabled && !this.musicTimer) {
+      this.startMusic();
+    }
   }
 
   toggleMute() {
     this.muted = !this.muted;
     return this.muted;
+  }
+
+  toggleMusic() {
+    this.musicEnabled = !this.musicEnabled;
+    if (this.musicEnabled) {
+      this.unlock();
+      this.startMusic();
+    } else {
+      this.stopMusic();
+    }
+    return this.musicEnabled;
+  }
+
+  startMusic() {
+    if (this.musicTimer || !this.ctx || !this.musicEnabled) return;
+    // Soft pentatonic adventure arpeggio
+    const melody = [261.63, 329.63, 392.0, 523.25, 440.0, 392.0, 329.63, 293.66];
+    const bass = [130.81, 130.81, 110.0, 110.0, 146.83, 146.83, 130.81, 98.0];
+    this.musicTimer = setInterval(() => {
+      if (!this.musicEnabled || !this.ctx || this.ctx.state !== "running") return;
+      const i = this.musicStep % melody.length;
+      const now = this.ctx.currentTime;
+      this._musicNote(melody[i], now, 0.36, "triangle", 0.032);
+      if (i % 2 === 0) {
+        this._musicNote(bass[i], now, 0.72, "sine", 0.038);
+      }
+      this.musicStep += 1;
+    }, 420);
+  }
+
+  stopMusic() {
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  }
+
+  _musicNote(freq, startTime, duration, type, volume) {
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, startTime);
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(volume, startTime + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.03);
   }
 
   tone(freq, duration, type = "sine", volume = 0.12, endFreq = null, delay = 0) {

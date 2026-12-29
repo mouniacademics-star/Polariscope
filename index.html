@@ -38,25 +38,99 @@
     <main class="canvas-stage" id="canvas-stage">
       <canvas id="game-canvas" width="960" height="540" aria-label="Polaris Quest game canvas"></canvas>
 
-      <!-- Title / Level Select Overlay -->
-      <div class="overlay active" id="overlay-title">
-        <div class="panel">
-          <div class="eyebrow">2D HTML5 ADVENTURE</div>
-          <h1 class="game-title">POLARIS QUEST</h1>
+      <!-- Animated Main Menu Overlay -->
+      <div class="overlay active menu-overlay" id="overlay-title">
+        <div class="menu-orbs" aria-hidden="true">
+          <span class="orb orb-1"></span>
+          <span class="orb orb-2"></span>
+          <span class="orb orb-3"></span>
+        </div>
+        <div class="panel menu-panel">
+          <div class="eyebrow shimmer">2D HTML5 ADVENTURE</div>
+          <h1 class="game-title floating-title">POLARIS QUEST</h1>
           <p class="subtitle">
             Journey across five realms, gather the golden keys, outwit guardians,
             and awaken the Polaris Portal.
           </p>
-          <div class="btn-row">
-            <button class="btn btn-primary" id="btn-play">Start Adventure</button>
-            <button class="btn btn-secondary" id="btn-levels-toggle">Select Level</button>
+
+          <div class="menu-actions">
+            <button class="btn btn-primary menu-btn" id="btn-play">▶ Play</button>
+            <button class="btn btn-secondary menu-btn" id="btn-levels-toggle">🗺 Level Selection</button>
+            <div class="menu-subgrid">
+              <button class="btn btn-secondary menu-btn-sm" id="btn-instructions">📖 Instructions</button>
+              <button class="btn btn-secondary menu-btn-sm" id="btn-settings">⚙ Settings</button>
+            </div>
+            <div class="menu-toggle-row">
+              <button class="btn btn-toggle active" id="btn-menu-music" aria-pressed="true">🎵 Music: On</button>
+              <button class="btn btn-toggle active" id="btn-menu-sound" aria-pressed="true">🔊 Sound: On</button>
+            </div>
+            <button class="btn btn-exit menu-btn-sm" id="btn-exit">✕ Exit</button>
           </div>
+
           <div class="level-grid" id="level-grid" hidden></div>
-          <div class="controls-hint">
-            <span><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> Move</span>
-            <span><kbd>W</kbd><kbd>↑</kbd><kbd>Space</kbd> Jump</span>
-            <span><kbd>P</kbd> Pause</span>
-            <span><kbd>R</kbd> Restart</span>
+        </div>
+      </div>
+
+      <!-- Instructions Overlay -->
+      <div class="overlay" id="overlay-instructions">
+        <div class="panel">
+          <div class="eyebrow">HOW TO PLAY</div>
+          <h2>Instructions</h2>
+          <ul class="instructions-list">
+            <li><span>Move</span> <span><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd></span></li>
+            <li><span>Jump</span> <span><kbd>W</kbd><kbd>↑</kbd> or <kbd>Space</kbd></span></li>
+            <li><span>Pause / Resume</span> <span><kbd>P</kbd> or <kbd>Esc</kbd></span></li>
+            <li><span>Restart Level</span> <span><kbd>R</kbd></span></li>
+            <li><span>Defeat Enemies</span> <span>Jump on top of them</span></li>
+            <li><span>Unlock Portal</span> <span>Collect all golden keys (⚷)</span></li>
+          </ul>
+          <p class="subtitle" style="margin-top:12px;">
+            On mobile or tablet, use the on-screen touch buttons below the game canvas.
+          </p>
+          <button class="btn btn-primary" id="btn-instructions-back">Back to Menu</button>
+        </div>
+      </div>
+
+      <!-- Settings Overlay -->
+      <div class="overlay" id="overlay-settings">
+        <div class="panel panel-sm">
+          <div class="eyebrow">PREFERENCES</div>
+          <h2>Settings</h2>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span>Difficulty</span>
+              <select id="setting-difficulty" class="setting-select">
+                <option value="easy">Easy (5 Hearts)</option>
+                <option value="normal" selected>Normal (3 Hearts)</option>
+                <option value="hard">Hard (2 Hearts)</option>
+              </select>
+            </label>
+            <label class="setting-row">
+              <span>Screen Shake</span>
+              <input type="checkbox" id="setting-shake" checked />
+            </label>
+            <label class="setting-row">
+              <span>Show FPS</span>
+              <input type="checkbox" id="setting-fps" />
+            </label>
+          </div>
+          <div class="btn-col">
+            <button class="btn btn-secondary" id="btn-reset-progress">Reset Saved Progress</button>
+            <button class="btn btn-primary" id="btn-settings-back">Save &amp; Back</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Exit Overlay -->
+      <div class="overlay" id="overlay-exit">
+        <div class="panel panel-sm">
+          <div class="eyebrow danger">FAREWELL</div>
+          <h2>Thanks for Playing!</h2>
+          <p class="subtitle">
+            Your progress is saved automatically. You can safely close this tab or return to the adventure.
+          </p>
+          <div class="btn-col">
+            <button class="btn btn-primary" id="btn-exit-return">Return to Menu</button>
           </div>
         </div>
       </div>

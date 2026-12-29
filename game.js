@@ -24,11 +24,51 @@
 
   const overlays = {
     title: document.getElementById("overlay-title"),
+    instructions: document.getElementById("overlay-instructions"),
+    settings: document.getElementById("overlay-settings"),
+    exit: document.getElementById("overlay-exit"),
     pause: document.getElementById("overlay-pause"),
     clear: document.getElementById("overlay-level-clear"),
     gameover: document.getElementById("overlay-gameover"),
     victory: document.getElementById("overlay-victory")
   };
+
+  const btnMenuMusic = document.getElementById("btn-menu-music");
+  const btnMenuSound = document.getElementById("btn-menu-sound");
+  const settingDifficulty = document.getElementById("setting-difficulty");
+  const settingShake = document.getElementById("setting-shake");
+  const settingFps = document.getElementById("setting-fps");
+
+  let settings = {
+    difficulty: "normal",
+    shake: true,
+    showFps: false
+  };
+  let fpsValue = 60;
+  let fpsAccum = 0;
+  let fpsFrames = 0;
+
+  function getStartingLives() {
+    if (settings.difficulty === "easy") return 5;
+    if (settings.difficulty === "hard") return 2;
+    return 3;
+  }
+
+  function syncAudioButtons() {
+    const soundOn = !window.soundFX.muted;
+    btnMute.textContent = soundOn ? "🔊" : "🔇";
+    if (btnMenuSound) {
+      btnMenuSound.classList.toggle("active", soundOn);
+      btnMenuSound.setAttribute("aria-pressed", String(soundOn));
+      btnMenuSound.textContent = soundOn ? "🔊 Sound: On" : "🔇 Sound: Off";
+    }
+    if (btnMenuMusic) {
+      const musicOn = window.soundFX.musicEnabled;
+      btnMenuMusic.classList.toggle("active", musicOn);
+      btnMenuMusic.setAttribute("aria-pressed", String(musicOn));
+      btnMenuMusic.textContent = musicOn ? "🎵 Music: On" : "🎵 Music: Off";
+    }
+  }
 
   const levelGrid = document.getElementById("level-grid");
   const pauseLevelName = document.getElementById("pause-level-name");
@@ -124,7 +164,7 @@
     level = def;
     if (!keepScore) {
       score = 0;
-      lives = 3;
+      lives = getStartingLives();
     }
 
     platforms = def.platforms.map(p => ({
@@ -218,6 +258,7 @@
   }
 
   function addShake(mag = 6, duration = 0.2) {
+    if (!settings.shake) return;
     shakeMag = Math.max(shakeMag, mag);
     shakeTime = Math.max(shakeTime, duration);
   }
@@ -867,6 +908,18 @@
     drawParticles();
 
     ctx.restore();
+
+    if (settings.showFps) {
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.fillRect(10, 10, 74, 24);
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`FPS: ${fpsValue}`, 18, 22);
+      ctx.restore();
+    }
   }
 
   // Loop
@@ -874,6 +927,13 @@
   function loop(ts) {
     const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0);
     lastTs = ts;
+    fpsAccum += dt;
+    fpsFrames += 1;
+    if (fpsAccum >= 0.5) {
+      fpsValue = Math.round(fpsFrames / fpsAccum);
+      fpsAccum = 0;
+      fpsFrames = 0;
+    }
     update(dt);
     render();
     requestAnimationFrame(loop);
@@ -987,9 +1047,53 @@
 
   btnMute.addEventListener("click", () => {
     window.soundFX.unlock();
-    const muted = window.soundFX.toggleMute();
-    btnMute.textContent = muted ? "🔇" : "🔊";
+    window.soundFX.toggleMute();
+    syncAudioButtons();
   });
+
+  if (btnMenuSound) {
+    btnMenuSound.addEventListener("click", () => {
+      window.soundFX.unlock();
+      window.soundFX.toggleMute();
+      syncAudioButtons();
+    });
+  }
+
+  if (btnMenuMusic) {
+    btnMenuMusic.addEventListener("click", () => {
+      window.soundFX.toggleMusic();
+      syncAudioButtons();
+    });
+  }
+
+  document.getElementById("btn-instructions").addEventListener("click", () => {
+    showOverlay("instructions");
+  });
+  document.getElementById("btn-instructions-back").addEventListener("click", goToMenu);
+
+  document.getElementById("btn-settings").addEventListener("click", () => {
+    settingDifficulty.value = settings.difficulty;
+    settingShake.checked = settings.shake;
+    settingFps.checked = settings.showFps;
+    showOverlay("settings");
+  });
+  document.getElementById("btn-settings-back").addEventListener("click", () => {
+    settings.difficulty = settingDifficulty.value;
+    settings.shake = settingShake.checked;
+    settings.showFps = settingFps.checked;
+    goToMenu();
+  });
+  document.getElementById("btn-reset-progress").addEventListener("click", () => {
+    saveData = { unlocked: 1, bestScore: 0 };
+    persistSave();
+    renderLevelGrid();
+  });
+
+  document.getElementById("btn-exit").addEventListener("click", () => {
+    showOverlay("exit");
+  });
+  document.getElementById("btn-exit-return").addEventListener("click", goToMenu);
+
   btnRestart.addEventListener("click", () => {
     if (mode === "playing" || mode === "paused") {
       loadLevel(levelIndex, true);
@@ -1002,5 +1106,6 @@
   // Boot
   loadLevel(0, false);
   renderLevelGrid();
+  syncAudioButtons();
   requestAnimationFrame(loop);
 })();
