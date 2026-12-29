@@ -17,6 +17,7 @@
   const hudLives = document.getElementById("hud-lives");
   const hudScore = document.getElementById("hud-score");
   const hudKeys = document.getElementById("hud-keys");
+  const hudAngle = document.getElementById("hud-angle");
   const hudLevel = document.getElementById("hud-level");
   const btnMute = document.getElementById("btn-mute");
   const btnRestart = document.getElementById("btn-restart");
@@ -80,7 +81,16 @@
   const victoryBest = document.getElementById("victory-best");
 
   // Input state
-  const keys = { left: false, right: false, jump: false, jumpPressed: false };
+  const keys = { left: false, right: false, down: false, jump: false, jumpPressed: false, rotLeft: false, rotRight: false, scan: false };
+
+  // Polariscope state
+  const polariscope = {
+    angle: 0,       // radians
+    scanning: false,
+    usingMouse: false,
+    mouseX: VIEW_W / 2,
+    mouseY: VIEW_H / 2
+  };
 
   // Save data
   let saveData = loadSave();
@@ -247,6 +257,7 @@
     hudLives.textContent = lives;
     hudScore.textContent = score;
     hudKeys.textContent = `${keysCollected}/${levelKeys.length}`;
+    if (hudAngle) hudAngle.textContent = `${Math.round(((polariscope.angle * 180) / Math.PI + 360) % 360)}°`;
     hudLevel.textContent = `Level ${level.id} · ${level.name}`;
   }
 
@@ -347,6 +358,25 @@
       shakeTime = Math.max(0, shakeTime - dt);
     }
 
+    // Polariscope rotation (keyboard Q/E overrides mouse)
+    if (keys.rotLeft) {
+      polariscope.angle -= 2.4 * dt;
+      polariscope.usingMouse = false;
+    }
+    if (keys.rotRight) {
+      polariscope.angle += 2.4 * dt;
+      polariscope.usingMouse = false;
+    }
+    if (polariscope.usingMouse) {
+      const pxWorld = player.x + player.w / 2 - cameraX;
+      const pyWorld = player.y + player.h / 2 - cameraY;
+      polariscope.angle = Math.atan2(polariscope.mouseY - pyWorld, polariscope.mouseX - pxWorld);
+    }
+    polariscope.scanning = keys.scan;
+    if (hudAngle) {
+      hudAngle.textContent = `${Math.round(((polariscope.angle * 180) / Math.PI + 360) % 360)}°`;
+    }
+
     // Move platforms & update unstable scaffold floors
     for (const plat of platforms) {
       const oldX = plat.x;
@@ -428,6 +458,7 @@
 
     for (const plat of platforms) {
       if (plat.broken) continue;
+      if (plat.type === "bridge" && keys.down && player.onGround) continue;
       if (rectsOverlap(player, plat)) {
         if (player.vx > 0) {
           player.x = plat.x - player.w;
@@ -446,6 +477,7 @@
 
     for (const plat of platforms) {
       if (plat.broken) continue;
+      if (plat.type === "bridge" && keys.down && player.onGround) continue;
       if (rectsOverlap(player, plat)) {
         if (player.vy >= 0) {
           player.y = plat.y - player.h;
@@ -1058,6 +1090,120 @@
     ctx.restore();
   }
 
+  function activateMosaicNetwork() {
+    if (mode !== "playing") return;
+    const px = player.x + player.w / 2;
+    const py = player.y + player.h / 2;
+    let activatedAny = false;
+    for (const s of plasterStations) {
+      if (s.used) continue;
+      const dist = Math.hypot(px - s.x, py - (s.y - 26));
+      if (dist < 170) {
+        s.used = true;
+        activatedAny = true;
+        score += 175;
+        spawnParticles(s.x, s.y - 32, "#fef3c7", 18, 155);
+        spawnParticles(s.x, s.y - 32, "#38bdf8", 12, 130);
+      }
+    }
+    if (activatedAny) {
+      window.soundFX.gem();
+      updateHUD();
+    }
+  }
+
+  function drawPolariscopeBeam() {
+    const px = player.x + player.w / 2;
+    const py = player.y + player.h / 2 - 4;
+    const len = polariscope.scanning ? 260 : 120;
+    const spread = polariscope.scanning ? 0.34 : 0.16;
+
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(polariscope.angle);
+
+    const grad = ctx.createLinearGradient(0, 0, len, 0);
+    if (polariscope.scanning) {
+      grad.addColorStop(0, "rgba(56, 189, 248, 0.38)");
+      grad.addColorStop(0.6, "rgba(192, 132, 252, 0.2)");
+      grad.addColorStop(1, "rgba(253, 224, 71, 0)");
+    } else {
+      grad.addColorStop(0, "rgba(253, 224, 71, 0.2)");
+      grad.addColorStop(1, "rgba(56, 189, 248, 0)");
+    }
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, len, -spread, spread);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle lens reticle at tip
+    ctx.strokeStyle = polariscope.scanning ? "rgba(244, 114, 182, 0.75)" : "rgba(253, 224, 71, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(len * 0.72, 0, polariscope.scanning ? 10 : 5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawMosaicNetwork() {
+    const active = plasterStations.filter(s => s.used);
+    if (active.length === 0) return;
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(253, 224, 71, 0.62)";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([8, 6]);
+    ctx.lineDashOffset = -time * 40;
+    ctx.shadowColor = "#38bdf8";
+    ctx.shadowBlur = 10;
+
+    ctx.beginPath();
+    for (let i = 0; i < active.length; i++) {
+      const a = active[i];
+      if (i < active.length - 1) {
+        const b = active[i + 1];
+        ctx.moveTo(a.x, a.y - 28);
+        ctx.lineTo(b.x, b.y - 28);
+      }
+      // Link to Polaris portal
+      ctx.moveTo(a.x, a.y - 28);
+      ctx.lineTo(level.portal.x, level.portal.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawStressLines() {
+    if (!polariscope.scanning) return;
+    ctx.save();
+    for (const p of platforms) {
+      if (p.broken) continue;
+      if (p.type === "unstable") {
+        ctx.strokeStyle = `rgba(244, 114, 182, ${0.55 + 0.35 * Math.sin(time * 10)})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let sx = p.x + 12; sx < p.x + p.w - 12; sx += 28) {
+          ctx.moveTo(sx, p.y);
+          ctx.lineTo(sx + 10, p.y + p.h * 0.5);
+          ctx.lineTo(sx - 6, p.y + p.h);
+        }
+        ctx.stroke();
+      } else if (p.type === "bridge") {
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.5 + 0.3 * Math.sin(time * 6)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y + p.h);
+        ctx.quadraticCurveTo(p.x + p.w / 2, p.y - 16, p.x + p.w, p.y + p.h);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawParticles() {
     for (const p of particles) {
       const a = Math.max(0, p.life / p.maxLife);
@@ -1083,11 +1229,14 @@
     ctx.translate(-Math.round(cameraX + sx), -Math.round(cameraY + sy));
 
     drawPlatforms();
+    drawStressLines();
+    drawMosaicNetwork();
     drawPlasterStations();
     drawHazards();
     drawPortal();
     drawCollectibles();
     drawEnemies();
+    drawPolariscopeBeam();
     drawPlayer();
     drawParticles();
 
@@ -1156,6 +1305,11 @@
     }
     if (code === "ArrowLeft" || code === "KeyA") keys.left = true;
     if (code === "ArrowRight" || code === "KeyD") keys.right = true;
+    if (code === "ArrowDown" || code === "KeyS") keys.down = true;
+    if (code === "KeyQ") keys.rotLeft = true;
+    if (code === "KeyE") keys.rotRight = true;
+    if (code === "ShiftLeft" || code === "ShiftRight") keys.scan = true;
+    if (code === "KeyF") activateMosaicNetwork();
     if (code === "ArrowUp" || code === "KeyW" || code === "Space") {
       if (!keys.jump) keys.jumpPressed = true;
       keys.jump = true;
@@ -1173,8 +1327,33 @@
     const code = e.code;
     if (code === "ArrowLeft" || code === "KeyA") keys.left = false;
     if (code === "ArrowRight" || code === "KeyD") keys.right = false;
+    if (code === "ArrowDown" || code === "KeyS") keys.down = false;
+    if (code === "KeyQ") keys.rotLeft = false;
+    if (code === "KeyE") keys.rotRight = false;
+    if (code === "ShiftLeft" || code === "ShiftRight") keys.scan = false;
     if (code === "ArrowUp" || code === "KeyW" || code === "Space") keys.jump = false;
   });
+
+  // Mouse controls for polariscope aim, stress-line scan, and mosaic activation
+  canvas.addEventListener("mousemove", e => {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    polariscope.mouseX = ((e.clientX - rect.left) / rect.width) * VIEW_W;
+    polariscope.mouseY = ((e.clientY - rect.top) / rect.height) * VIEW_H;
+    polariscope.usingMouse = true;
+  });
+  canvas.addEventListener("mousedown", e => {
+    if (mode !== "playing") return;
+    if (e.button === 2) {
+      keys.scan = true;
+    } else if (e.button === 0) {
+      activateMosaicNetwork();
+    }
+  });
+  canvas.addEventListener("mouseup", e => {
+    if (e.button === 2) keys.scan = false;
+  });
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
 
   // Touch buttons
   function bindTouch(id, onDown, onUp) {
