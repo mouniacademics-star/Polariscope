@@ -17,14 +17,17 @@ window.LEVELS = [
     portal: { x: 1790, y: 310 },
     platforms: [
       { x: 0, y: 500, w: 520, h: 140 },
-      { x: 590, y: 455, w: 180, h: 32 },
-      { x: 830, y: 400, w: 170, h: 32 },
+      { x: 590, y: 455, w: 180, h: 28, type: "bridge" },
+      { x: 830, y: 400, w: 170, h: 28, type: "unstable" },
       { x: 1050, y: 470, w: 260, h: 160 },
       { x: 1360, y: 420, w: 150, h: 32, type: "moving", moveX: 110, speed: 1.4 },
       { x: 1660, y: 380, w: 260, h: 240 },
       // Elevated secret ledge
-      { x: 240, y: 385, w: 130, h: 24 },
-      { x: 960, y: 290, w: 140, h: 24 }
+      { x: 240, y: 385, w: 130, h: 24, type: "bridge" },
+      { x: 960, y: 290, w: 140, h: 24, type: "bridge" }
+    ],
+    plasterStations: [
+      { x: 1170, y: 470 }
     ],
     hazards: [
       { x: 520, y: 590, w: 530, h: 40, type: "spikes" }
@@ -64,15 +67,18 @@ window.LEVELS = [
     portal: { x: 2020, y: 240 },
     platforms: [
       { x: 0, y: 500, w: 360, h: 160 },
-      { x: 430, y: 440, w: 150, h: 30 },
+      { x: 430, y: 440, w: 150, h: 28, type: "unstable" },
       { x: 650, y: 380, w: 140, h: 28, type: "moving", moveX: 120, speed: 1.6 },
       { x: 960, y: 470, w: 280, h: 180 },
-      { x: 1020, y: 330, w: 140, h: 26 },
+      { x: 1020, y: 330, w: 140, h: 24, type: "bridge" },
       { x: 1320, y: 410, w: 150, h: 30, type: "moving", moveY: 90, speed: 1.8 },
-      { x: 1550, y: 360, w: 240, h: 30 },
+      { x: 1550, y: 360, w: 240, h: 28, type: "bridge" },
       { x: 1870, y: 310, w: 280, h: 340 },
       // High bonus ledge
-      { x: 480, y: 270, w: 120, h: 24 }
+      { x: 480, y: 270, w: 120, h: 24, type: "unstable" }
+    ],
+    plasterStations: [
+      { x: 1140, y: 470 }
     ],
     hazards: [
       { x: 360, y: 590, w: 600, h: 50, type: "spikes" },
@@ -169,13 +175,16 @@ window.LEVELS = [
     platforms: [
       { x: 0, y: 520, w: 320, h: 160 },
       { x: 390, y: 465, w: 140, h: 28, type: "moving", moveX: 90, speed: 1.9 },
-      { x: 640, y: 410, w: 220, h: 30 },
-      { x: 930, y: 345, w: 150, h: 28 },
+      { x: 640, y: 410, w: 220, h: 28, type: "bridge" },
+      { x: 930, y: 345, w: 150, h: 28, type: "unstable" },
       { x: 1150, y: 455, w: 260, h: 220 },
-      { x: 1200, y: 295, w: 150, h: 26 },
+      { x: 1200, y: 295, w: 150, h: 24, type: "bridge" },
       { x: 1490, y: 410, w: 160, h: 28, type: "moving", moveX: 120, speed: 2.0 },
-      { x: 1790, y: 360, w: 210, h: 30 },
+      { x: 1790, y: 360, w: 210, h: 28, type: "unstable" },
       { x: 2070, y: 360, w: 280, h: 310 }
+    ],
+    plasterStations: [
+      { x: 1310, y: 455 }
     ],
     hazards: [
       { x: 320, y: 605, w: 830, h: 55, type: "lava" },
