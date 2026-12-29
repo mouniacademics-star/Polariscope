@@ -403,14 +403,15 @@
           }
         } else if (plat.triggered) {
           plat.timer += dt;
-          if (Math.random() < 0.35) {
-            spawnParticles(plat.x + Math.random() * plat.w, plat.y + plat.h, "#d6b88d", 1, 45);
+          if (Math.random() < 0.25 + (plat.timer / 2.0) * 0.55) {
+            spawnParticles(plat.x + Math.random() * plat.w, plat.y + plat.h, "#d6b88d", 1, 55);
           }
-          if (plat.timer >= 0.72) {
+          if (plat.timer >= 2.0) {
             plat.broken = true;
             plat.timer = 3.2;
-            spawnParticles(plat.x + plat.w / 2, plat.y + plat.h / 2, "#a16207", 14, 130);
-            addShake(3, 0.12);
+            spawnParticles(plat.x + plat.w / 2, plat.y + plat.h / 2, "#a16207", 20, 150);
+            spawnParticles(plat.x + plat.w / 2, plat.y + plat.h / 2, "#fef3c7", 8, 120);
+            addShake(4, 0.16);
           }
         }
       }
@@ -829,8 +830,10 @@
       let x = p.x;
       let y = p.y;
       if (p.type === "unstable" && p.triggered) {
-        x += (Math.random() - 0.5) * 5;
-        y += (Math.random() - 0.5) * 3;
+        const ratio = Math.min(1, p.timer / 2.0);
+        const amp = 1.5 + ratio * 4.5;
+        x += (Math.random() - 0.5) * amp * 2;
+        y += (Math.random() - 0.5) * amp;
       }
 
       if (p.type === "ice") {
@@ -909,10 +912,12 @@
           }
         }
       } else if (p.type === "unstable") {
-        // Cracked wooden scaffold plank
-        ctx.fillStyle = p.triggered ? "#b45309" : "#92400e";
+        // Cracked wooden scaffold plank with 2.0s countdown warning
+        const ratio = p.triggered ? Math.min(1, p.timer / 2.0) : 0;
+        const flash = p.triggered && Math.sin(time * (14 + ratio * 24)) > 0;
+        ctx.fillStyle = p.triggered ? (flash ? "#dc2626" : "#b45309") : "#92400e";
         ctx.fillRect(x, y, p.w, p.h);
-        ctx.fillStyle = "#d97706";
+        ctx.fillStyle = p.triggered ? "#fb923c" : "#d97706";
         ctx.fillRect(x, y, p.w, 6);
         ctx.strokeStyle = "#451a03";
         ctx.lineWidth = 2;
@@ -923,6 +928,15 @@
         ctx.moveTo(x + p.w * 0.72, y);
         ctx.lineTo(x + p.w * 0.66, y + p.h * 0.55);
         ctx.stroke();
+
+        // Warning countdown bar
+        if (p.triggered) {
+          const remain = Math.max(0, 1 - ratio);
+          ctx.fillStyle = "rgba(15, 23, 42, 0.65)";
+          ctx.fillRect(x + 4, y - 8, p.w - 8, 5);
+          ctx.fillStyle = remain > 0.4 ? "#fbbf24" : "#f43f5e";
+          ctx.fillRect(x + 4, y - 8, (p.w - 8) * remain, 5);
+        }
       } else if (p.type === "moving") {
         ctx.fillStyle = "#475569";
         ctx.fillRect(x, y, p.w, p.h);
