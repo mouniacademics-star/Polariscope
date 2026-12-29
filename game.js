@@ -1,0 +1,1006 @@
+(() => {
+  "use strict";
+
+  const VIEW_W = 960;
+  const VIEW_H = 540;
+  const GRAVITY = 1450;
+  const MOVE_SPEED = 265;
+  const JUMP_VEL = -575;
+  const COYOTE_TIME = 0.11;
+  const JUMP_BUFFER = 0.12;
+  const STORAGE_KEY = "polaris_quest_save_v1";
+
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  // UI elements
+  const hudLives = document.getElementById("hud-lives");
+  const hudScore = document.getElementById("hud-score");
+  const hudKeys = document.getElementById("hud-keys");
+  const hudLevel = document.getElementById("hud-level");
+  const btnMute = document.getElementById("btn-mute");
+  const btnRestart = document.getElementById("btn-restart");
+  const btnPause = document.getElementById("btn-pause");
+
+  const overlays = {
+    title: document.getElementById("overlay-title"),
+    pause: document.getElementById("overlay-pause"),
+    clear: document.getElementById("overlay-level-clear"),
+    gameover: document.getElementById("overlay-gameover"),
+    victory: document.getElementById("overlay-victory")
+  };
+
+  const levelGrid = document.getElementById("level-grid");
+  const pauseLevelName = document.getElementById("pause-level-name");
+  const clearTitle = document.getElementById("clear-title");
+  const clearScore = document.getElementById("clear-score");
+  const clearGems = document.getElementById("clear-gems");
+  const gameoverScore = document.getElementById("gameover-score");
+  const victoryScore = document.getElementById("victory-score");
+  const victoryBest = document.getElementById("victory-best");
+
+  // Input state
+  const keys = { left: false, right: false, jump: false, jumpPressed: false };
+
+  // Save data
+  let saveData = loadSave();
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          unlocked: Math.min(window.LEVELS.length, Math.max(1, parsed.unlocked || 1)),
+          bestScore: parsed.bestScore || 0
+        };
+      }
+    } catch {}
+    return { unlocked: 1, bestScore: 0 };
+  }
+  function persistSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+    } catch {}
+  }
+
+  // Game state
+  let mode = "title"; // title | playing | paused | clear | gameover | victory
+  let levelIndex = 0;
+  let score = 0;
+  let lives = 3;
+  let time = 0;
+  let shakeTime = 0;
+  let shakeMag = 0;
+  let cameraX = 0;
+  let cameraY = 0;
+  let level = null;
+  let player = null;
+  let platforms = [];
+  let hazards = [];
+  let coins = [];
+  let gems = [];
+  let levelKeys = [];
+  let enemies = [];
+  let particles = [];
+  let ambientParticles = [];
+  let keysCollected = 0;
+  let gemsCollected = 0;
+
+  function showOverlay(name) {
+    Object.values(overlays).forEach(el => el.classList.remove("active"));
+    if (name && overlays[name]) {
+      overlays[name].classList.add("active");
+    }
+  }
+
+  function renderLevelGrid() {
+    levelGrid.innerHTML = "";
+    window.LEVELS.forEach((lvl, idx) => {
+      const btn = document.createElement("button");
+      const locked = idx + 1 > saveData.unlocked;
+      btn.className = "level-card" + (locked ? " locked" : "");
+      btn.disabled = locked;
+      btn.innerHTML = `<span class="lvl-num">${locked ? "🔒" : lvl.id}</span><span>${lvl.name.split(" ")[0]}</span>`;
+      btn.addEventListener("click", () => {
+        window.soundFX.unlock();
+        startGame(idx);
+      });
+      levelGrid.appendChild(btn);
+    });
+  }
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(VIEW_W * dpr);
+    canvas.height = Math.floor(VIEW_H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  function loadLevel(idx, keepScore = true) {
+    levelIndex = idx;
+    const def = window.LEVELS[idx];
+    level = def;
+    if (!keepScore) {
+      score = 0;
+      lives = 3;
+    }
+
+    platforms = def.platforms.map(p => ({
+      ...p,
+      baseX: p.x,
+      baseY: p.y,
+      dx: 0,
+      dy: 0,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    hazards = def.hazards.map(h => ({ ...h }));
+    coins = def.coins.map(([x, y]) => ({ x, y, collected: false, bob: Math.random() * Math.PI * 2 }));
+    gems = def.gems.map(([x, y]) => ({ x, y, collected: false, bob: Math.random() * Math.PI * 2 }));
+    levelKeys = def.keys.map(([x, y]) => ({ x, y, collected: false, bob: Math.random() * Math.PI * 2 }));
+    enemies = def.enemies.map(e => ({
+      ...e,
+      vx: e.speed,
+      baseY: e.y,
+      alive: true,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    keysCollected = 0;
+    gemsCollected = 0;
+    particles = [];
+    shakeTime = 0;
+
+    player = {
+      x: def.spawn.x,
+      y: def.spawn.y,
+      w: 28,
+      h: 38,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      onGround: false,
+      onIce: false,
+      coyote: 0,
+      jumpBuffer: 0,
+      invuln: 0,
+      squashX: 1,
+      squashY: 1,
+      runAnim: 0
+    };
+
+    initAmbient(def.ambient);
+    cameraX = Math.max(0, Math.min(def.width - VIEW_W, player.x - VIEW_W * 0.35));
+    cameraY = Math.max(0, Math.min(def.height - VIEW_H, player.y - VIEW_H * 0.55));
+    updateHUD();
+  }
+
+  function initAmbient(type) {
+    ambientParticles = [];
+    const count = type === "stars" ? 55 : type === "snow" ? 45 : 28;
+    for (let i = 0; i < count; i++) {
+      ambientParticles.push({
+        x: Math.random() * VIEW_W,
+        y: Math.random() * VIEW_H,
+        r: type === "stars" ? 1 + Math.random() * 2 : 1.5 + Math.random() * 2.5,
+        vx: type === "dust" ? 18 + Math.random() * 24 : type === "snow" ? -12 + Math.random() * 24 : -8 + Math.random() * 16,
+        vy: type === "ember" ? -(20 + Math.random() * 35) : type === "snow" ? 28 + Math.random() * 32 : -8 + Math.random() * 16,
+        alpha: 0.25 + Math.random() * 0.65,
+        twinkle: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  function updateHUD() {
+    hudLives.textContent = lives;
+    hudScore.textContent = score;
+    hudKeys.textContent = `${keysCollected}/${levelKeys.length}`;
+    hudLevel.textContent = `Level ${level.id} · ${level.name}`;
+  }
+
+  function spawnParticles(x, y, color, count = 10, speed = 140) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const mag = speed * (0.35 + Math.random() * 0.75);
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * mag,
+        vy: Math.sin(angle) * mag - 40,
+        life: 0.35 + Math.random() * 0.35,
+        maxLife: 0.7,
+        r: 2.5 + Math.random() * 3.5,
+        color
+      });
+    }
+  }
+
+  function addShake(mag = 6, duration = 0.2) {
+    shakeMag = Math.max(shakeMag, mag);
+    shakeTime = Math.max(shakeTime, duration);
+  }
+
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function hurtPlayer() {
+    if (player.invuln > 0) return;
+    window.soundFX.hurt();
+    lives -= 1;
+    addShake(8, 0.28);
+    spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#fb7185", 16, 170);
+    updateHUD();
+
+    if (lives <= 0) {
+      mode = "gameover";
+      gameoverScore.textContent = score;
+      showOverlay("gameover");
+      return;
+    }
+
+    // Respawn at start of level with brief invulnerability
+    player.x = level.spawn.x;
+    player.y = level.spawn.y;
+    player.vx = 0;
+    player.vy = 0;
+    player.invuln = 1.6;
+  }
+
+  function completeLevel() {
+    window.soundFX.portal();
+    score += 250 + lives * 50;
+    if (score > saveData.bestScore) {
+      saveData.bestScore = score;
+    }
+    if (levelIndex + 1 >= saveData.unlocked && levelIndex + 2 <= window.LEVELS.length) {
+      saveData.unlocked = levelIndex + 2;
+    }
+    persistSave();
+    updateHUD();
+
+    if (levelIndex >= window.LEVELS.length - 1) {
+      window.soundFX.victory();
+      mode = "victory";
+      victoryScore.textContent = score;
+      victoryBest.textContent = saveData.bestScore;
+      showOverlay("victory");
+    } else {
+      mode = "clear";
+      clearTitle.textContent = `${level.name} Cleared!`;
+      clearScore.textContent = score;
+      clearGems.textContent = `${gemsCollected}/${gems.length}`;
+      showOverlay("clear");
+    }
+  }
+
+  function update(dt) {
+    time += dt;
+
+    // Update ambient particles even on title screen
+    for (const p of ambientParticles) {
+      p.twinkle += dt * 2.5;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.x < -10) p.x = VIEW_W + 10;
+      if (p.x > VIEW_W + 10) p.x = -10;
+      if (p.y < -10) p.y = VIEW_H + 10;
+      if (p.y > VIEW_H + 10) p.y = -10;
+    }
+
+    if (mode !== "playing") return;
+
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
+    }
+
+    // Move platforms
+    for (const plat of platforms) {
+      const oldX = plat.x;
+      const oldY = plat.y;
+      if (plat.type === "moving") {
+        const s = Math.sin(time * plat.speed + plat.phase);
+        if (plat.moveX) plat.x = plat.baseX + s * plat.moveX;
+        if (plat.moveY) plat.y = plat.baseY + s * plat.moveY;
+      }
+      plat.dx = plat.x - oldX;
+      plat.dy = plat.y - oldY;
+    }
+
+    // Player horizontal input
+    const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    if (moveDir !== 0) {
+      player.facing = moveDir;
+      const accel = player.onIce ? 420 : 2100;
+      player.vx += (moveDir * MOVE_SPEED - player.vx) * Math.min(1, (accel * dt) / MOVE_SPEED);
+      player.runAnim += dt * 11;
+    } else {
+      const friction = player.onIce ? 2.2 : 14;
+      player.vx -= player.vx * Math.min(1, friction * dt);
+      if (Math.abs(player.vx) < 4) player.vx = 0;
+    }
+
+    // Coyote & Jump Buffer
+    if (player.onGround) {
+      player.coyote = COYOTE_TIME;
+    } else {
+      player.coyote = Math.max(0, player.coyote - dt);
+    }
+
+    if (keys.jumpPressed) {
+      player.jumpBuffer = JUMP_BUFFER;
+      keys.jumpPressed = false;
+    } else {
+      player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+    }
+
+    if (player.jumpBuffer > 0 && player.coyote > 0) {
+      player.vy = JUMP_VEL;
+      player.onGround = false;
+      player.coyote = 0;
+      player.jumpBuffer = 0;
+      player.squashX = 0.78;
+      player.squashY = 1.24;
+      window.soundFX.jump();
+      spawnParticles(player.x + player.w / 2, player.y + player.h, "rgba(255,255,255,0.7)", 6, 80);
+    }
+
+    // Gravity
+    player.vy = Math.min(820, player.vy + GRAVITY * dt);
+
+    // Horizontal move & collide
+    player.x += player.vx * dt;
+    if (player.x < 0) { player.x = 0; player.vx = 0; }
+    if (player.x + player.w > level.width) { player.x = level.width - player.w; player.vx = 0; }
+
+    for (const plat of platforms) {
+      if (rectsOverlap(player, plat)) {
+        if (player.vx > 0) {
+          player.x = plat.x - player.w;
+        } else if (player.vx < 0) {
+          player.x = plat.x + plat.w;
+        }
+        player.vx = 0;
+      }
+    }
+
+    // Vertical move & collide
+    const wasGround = player.onGround;
+    player.onGround = false;
+    player.onIce = false;
+    player.y += player.vy * dt;
+
+    for (const plat of platforms) {
+      if (rectsOverlap(player, plat)) {
+        if (player.vy >= 0) {
+          player.y = plat.y - player.h;
+          player.vy = 0;
+          player.onGround = true;
+          player.onIce = plat.type === "ice";
+          // Carry player on moving platform
+          player.x += plat.dx;
+          if (!wasGround) {
+            player.squashX = 1.22;
+            player.squashY = 0.8;
+          }
+        } else {
+          player.y = plat.y + plat.h;
+          player.vy = 0;
+        }
+      }
+    }
+
+    // Relax squash & stretch
+    player.squashX += (1 - player.squashX) * Math.min(1, dt * 14);
+    player.squashY += (1 - player.squashY) * Math.min(1, dt * 14);
+
+    if (player.invuln > 0) {
+      player.invuln = Math.max(0, player.invuln - dt);
+    }
+
+    // Fall out of bounds
+    if (player.y > level.height + 60) {
+      hurtPlayer();
+    }
+
+    // Hazards
+    for (const h of hazards) {
+      if (rectsOverlap(player, h)) {
+        hurtPlayer();
+        break;
+      }
+    }
+
+    // Coins
+    const px = player.x + player.w / 2;
+    const py = player.y + player.h / 2;
+    for (const c of coins) {
+      if (c.collected) continue;
+      if (Math.hypot(px - c.x, py - c.y) < 26) {
+        c.collected = true;
+        score += 50;
+        window.soundFX.coin();
+        spawnParticles(c.x, c.y, "#fde047", 8, 120);
+        updateHUD();
+      }
+    }
+
+    // Gems
+    for (const g of gems) {
+      if (g.collected) continue;
+      if (Math.hypot(px - g.x, py - g.y) < 28) {
+        g.collected = true;
+        gemsCollected += 1;
+        score += 150;
+        window.soundFX.gem();
+        spawnParticles(g.x, g.y, "#38bdf8", 14, 150);
+        updateHUD();
+      }
+    }
+
+    // Keys
+    for (const k of levelKeys) {
+      if (k.collected) continue;
+      if (Math.hypot(px - k.x, py - k.y) < 30) {
+        k.collected = true;
+        keysCollected += 1;
+        score += 200;
+        window.soundFX.key();
+        spawnParticles(k.x, k.y, "#fbbf24", 18, 170);
+        updateHUD();
+      }
+    }
+
+    // Enemies
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      e.phase += dt * 3;
+      e.x += e.vx * dt;
+      if (e.x < e.minX) { e.x = e.minX; e.vx = Math.abs(e.speed); }
+      if (e.x > e.maxX) { e.x = e.maxX; e.vx = -Math.abs(e.speed); }
+      if (e.floatY) {
+        e.y = e.baseY + Math.sin(e.phase) * e.floatY;
+      }
+
+      const er = { x: e.x - 16, y: e.y - 16, w: 32, h: 30 };
+      if (rectsOverlap(player, er)) {
+        // Stomp check
+        if (player.vy > 0 && player.y + player.h - player.vy * dt <= e.y + 4) {
+          e.alive = false;
+          player.vy = JUMP_VEL * 0.72;
+          score += 120;
+          window.soundFX.stomp();
+          addShake(4, 0.14);
+          spawnParticles(e.x, e.y, "#f472b6", 14, 160);
+          updateHUD();
+        } else {
+          hurtPlayer();
+        }
+      }
+    }
+
+    // Portal
+    const portalUnlocked = keysCollected >= levelKeys.length;
+    if (portalUnlocked) {
+      const dist = Math.hypot(px - level.portal.x, py - level.portal.y);
+      if (dist < 42) {
+        completeLevel();
+        return;
+      }
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 380 * dt;
+    }
+
+    // Smooth camera
+    const targetCamX = Math.max(0, Math.min(level.width - VIEW_W, player.x + player.w / 2 - VIEW_W * 0.42));
+    const targetCamY = Math.max(0, Math.min(level.height - VIEW_H, player.y - VIEW_H * 0.56));
+    cameraX += (targetCamX - cameraX) * Math.min(1, dt * 6);
+    cameraY += (targetCamY - cameraY) * Math.min(1, dt * 5);
+  }
+
+  function drawBackground() {
+    const grad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+    grad.addColorStop(0, level.skyTop);
+    grad.addColorStop(1, level.skyBottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    // Celestial body
+    const orbX = VIEW_W * 0.78 - cameraX * 0.04;
+    const orbY = 95;
+    const orbColor = level.biome === "ember" ? "rgba(251,146,60,0.28)" :
+                     level.biome === "citadel" ? "rgba(199,210,254,0.35)" :
+                     "rgba(254,240,138,0.28)";
+    ctx.fillStyle = orbColor;
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, 64, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = level.biome === "citadel" ? "#e0e7ff" : "#fef9c3";
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Far mountains parallax
+    ctx.fillStyle = level.hillFar;
+    ctx.beginPath();
+    ctx.moveTo(0, VIEW_H);
+    for (let x = 0; x <= VIEW_W + 40; x += 40) {
+      const worldX = x + cameraX * 0.18;
+      const h = 150 + Math.sin(worldX * 0.005) * 45 + Math.cos(worldX * 0.011) * 28;
+      ctx.lineTo(x, VIEW_H - h);
+    }
+    ctx.lineTo(VIEW_W, VIEW_H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Near hills parallax
+    ctx.fillStyle = level.hillNear;
+    ctx.beginPath();
+    ctx.moveTo(0, VIEW_H);
+    for (let x = 0; x <= VIEW_W + 40; x += 40) {
+      const worldX = x + cameraX * 0.35;
+      const h = 90 + Math.sin(worldX * 0.008 + 1.5) * 30 + Math.cos(worldX * 0.016) * 18;
+      ctx.lineTo(x, VIEW_H - h);
+    }
+    ctx.lineTo(VIEW_W, VIEW_H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Ambient particles
+    for (const p of ambientParticles) {
+      const a = p.alpha * (0.65 + 0.35 * Math.sin(p.twinkle));
+      ctx.fillStyle = level.ambient === "ember" ? `rgba(251,146,60,${a})` :
+                      level.ambient === "pollen" ? `rgba(254,240,138,${a})` :
+                      `rgba(255,255,255,${a})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawPlatforms() {
+    for (const p of platforms) {
+      const x = p.x;
+      const y = p.y;
+      if (p.type === "ice") {
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(x, y, p.w, p.h);
+        ctx.fillStyle = "#e0f2fe";
+        ctx.fillRect(x, y, p.w, 8);
+      } else if (p.type === "moving") {
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(x, y, p.w, p.h);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(x, y, p.w, 6);
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(x + 8, y + p.h - 6, p.w - 16, 4);
+      } else {
+        ctx.fillStyle = level.groundBody;
+        ctx.fillRect(x, y, p.w, p.h);
+        ctx.fillStyle = level.groundTop;
+        ctx.fillRect(x, y, p.w, 9);
+      }
+      ctx.strokeStyle = "rgba(0,0,0,0.22)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, p.w, p.h);
+    }
+  }
+
+  function drawHazards() {
+    for (const h of hazards) {
+      if (h.type === "lava") {
+        ctx.fillStyle = "#ea580c";
+        ctx.fillRect(h.x, h.y, h.w, h.h);
+        ctx.fillStyle = "#fde047";
+        for (let x = h.x; x < h.x + h.w; x += 26) {
+          const wave = Math.sin(time * 5 + x * 0.08) * 4;
+          ctx.fillRect(x, h.y + wave, 16, 6);
+        }
+      } else {
+        ctx.fillStyle = "#e2e8f0";
+        const step = 18;
+        for (let x = h.x; x < h.x + h.w; x += step) {
+          const w = Math.min(step, h.x + h.w - x);
+          ctx.beginPath();
+          ctx.moveTo(x, h.y + h.h);
+          ctx.lineTo(x + w / 2, h.y);
+          ctx.lineTo(x + w, h.y + h.h);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  function drawCollectibles() {
+    // Coins
+    for (const c of coins) {
+      if (c.collected) continue;
+      const y = c.y + Math.sin(time * 4 + c.bob) * 4;
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(c.x, y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Gems
+    for (const g of gems) {
+      if (g.collected) continue;
+      const y = g.y + Math.sin(time * 3.5 + g.bob) * 5;
+      ctx.save();
+      ctx.translate(g.x, y);
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(0, 13);
+      ctx.lineTo(-10, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Keys
+    for (const k of levelKeys) {
+      if (k.collected) continue;
+      const y = k.y + Math.sin(time * 4 + k.bob) * 6;
+      ctx.save();
+      ctx.translate(k.x, y);
+      ctx.fillStyle = "#fde047";
+      ctx.shadowColor = "#fbbf24";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(-5, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(1, -2.5, 14, 5);
+      ctx.fillRect(9, 2, 3, 5);
+      ctx.fillRect(13, 2, 3, 4);
+      ctx.restore();
+    }
+  }
+
+  function drawPortal() {
+    const p = level.portal;
+    const unlocked = keysCollected >= levelKeys.length;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // Outer glow
+    const radius = 34 + Math.sin(time * 4) * 3;
+    ctx.fillStyle = unlocked ? "rgba(56, 189, 248, 0.25)" : "rgba(148, 163, 184, 0.16)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, radius, radius * 1.25, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ring
+    ctx.strokeStyle = unlocked ? "#38bdf8" : "#64748b";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 26, 36, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Core
+    ctx.fillStyle = unlocked ? "#0ea5e9" : "#1e293b";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 20, 29, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (!unlocked) {
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("⚷", 0, 2);
+    } else {
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, time * 5, time * 5 + Math.PI * 1.4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawEnemies() {
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      if (e.type === "slime") {
+        const sq = Math.sin(time * 7 + e.phase) * 2;
+        ctx.fillStyle = "#34d399";
+        ctx.beginPath();
+        ctx.arc(0, 2, 14 + sq * 0.5, Math.PI, 0);
+        ctx.lineTo(14 + sq * 0.5, 14);
+        ctx.lineTo(-(14 + sq * 0.5), 14);
+        ctx.closePath();
+        ctx.fill();
+      } else if (e.type === "bat") {
+        const wing = Math.sin(time * 14 + e.phase) * 10;
+        ctx.fillStyle = "#a855f7";
+        ctx.beginPath();
+        ctx.moveTo(0, -4);
+        ctx.lineTo(-22, -8 + wing);
+        ctx.lineTo(-10, 8);
+        ctx.lineTo(0, 10);
+        ctx.lineTo(10, 8);
+        ctx.lineTo(22, -8 + wing);
+        ctx.closePath();
+        ctx.fill();
+      } else if (e.type === "beetle") {
+        ctx.fillStyle = "#0ea5e9";
+        ctx.beginPath();
+        ctx.roundRect(-15, -10, 30, 22, 8);
+        ctx.fill();
+        ctx.fillStyle = "#e0f2fe";
+        ctx.fillRect(-10, -8, 20, 5);
+      } else if (e.type === "wisp") {
+        ctx.fillStyle = "#fb923c";
+        ctx.shadowColor = "#f97316";
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Sentinel
+        ctx.fillStyle = "#f43f5e";
+        ctx.fillRect(-14, -14, 28, 28);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(-10, -8, 20, 8);
+      }
+
+      // Eyes
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-6, -3, 4, 4);
+      ctx.fillRect(3, -3, 4, 4);
+      ctx.restore();
+    }
+  }
+
+  function drawPlayer() {
+    if (player.invuln > 0 && Math.floor(player.invuln * 14) % 2 === 0) return;
+
+    const cx = player.x + player.w / 2;
+    const by = player.y + player.h;
+
+    ctx.save();
+    ctx.translate(cx, by);
+    ctx.scale(player.facing * player.squashX, player.squashY);
+
+    // Scarf / cape
+    const wave = Math.sin(time * 10 + (Math.abs(player.vx) > 20 ? 2 : 0)) * 5;
+    ctx.fillStyle = "#f43f5e";
+    ctx.beginPath();
+    ctx.moveTo(-4, -22);
+    ctx.lineTo(-22, -16 + wave);
+    ctx.lineTo(-18, -8 + wave);
+    ctx.lineTo(-2, -14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Body
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.roundRect(-12, -26, 24, 22, 6);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.arc(0, -30, 11, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Explorer cap
+    ctx.fillStyle = "#1e3a8a";
+    ctx.beginPath();
+    ctx.arc(0, -32, 11, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(-4, -33, 18, 4);
+
+    // Eye
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(4, -31, 3, 4);
+
+    // Boots
+    const step = player.onGround && Math.abs(player.vx) > 20 ? Math.sin(player.runAnim) * 4 : 0;
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(-9 + step, -6, 8, 6);
+    ctx.fillRect(1 - step, -6, 8, 6);
+
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    for (const p of particles) {
+      const a = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function render() {
+    drawBackground();
+
+    ctx.save();
+    let sx = 0, sy = 0;
+    if (shakeTime > 0) {
+      sx = (Math.random() - 0.5) * shakeMag * 2;
+      sy = (Math.random() - 0.5) * shakeMag * 2;
+    }
+    ctx.translate(-Math.round(cameraX + sx), -Math.round(cameraY + sy));
+
+    drawPlatforms();
+    drawHazards();
+    drawPortal();
+    drawCollectibles();
+    drawEnemies();
+    drawPlayer();
+    drawParticles();
+
+    ctx.restore();
+  }
+
+  // Loop
+  let lastTs = 0;
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0);
+    lastTs = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // State transitions
+  function startGame(idx = 0) {
+    window.soundFX.unlock();
+    loadLevel(idx, false);
+    mode = "playing";
+    showOverlay(null);
+  }
+
+  function togglePause() {
+    if (mode === "playing") {
+      mode = "paused";
+      pauseLevelName.textContent = `Level ${level.id} · ${level.name}`;
+      showOverlay("pause");
+    } else if (mode === "paused") {
+      mode = "playing";
+      showOverlay(null);
+    }
+  }
+
+  function goToMenu() {
+    mode = "title";
+    renderLevelGrid();
+    showOverlay("title");
+  }
+
+  // Keyboard controls
+  window.addEventListener("keydown", e => {
+    const code = e.code;
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(code)) {
+      e.preventDefault();
+    }
+    if (code === "ArrowLeft" || code === "KeyA") keys.left = true;
+    if (code === "ArrowRight" || code === "KeyD") keys.right = true;
+    if (code === "ArrowUp" || code === "KeyW" || code === "Space") {
+      if (!keys.jump) keys.jumpPressed = true;
+      keys.jump = true;
+      window.soundFX.unlock();
+    }
+    if (code === "KeyP" || code === "Escape") togglePause();
+    if (code === "KeyR" && (mode === "playing" || mode === "paused")) {
+      loadLevel(levelIndex, true);
+      mode = "playing";
+      showOverlay(null);
+    }
+  });
+
+  window.addEventListener("keyup", e => {
+    const code = e.code;
+    if (code === "ArrowLeft" || code === "KeyA") keys.left = false;
+    if (code === "ArrowRight" || code === "KeyD") keys.right = false;
+    if (code === "ArrowUp" || code === "KeyW" || code === "Space") keys.jump = false;
+  });
+
+  // Touch buttons
+  function bindTouch(id, onDown, onUp) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const start = e => {
+      e.preventDefault();
+      window.soundFX.unlock();
+      el.classList.add("pressed");
+      onDown();
+    };
+    const end = e => {
+      e.preventDefault();
+      el.classList.remove("pressed");
+      onUp();
+    };
+    el.addEventListener("pointerdown", start);
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+    el.addEventListener("pointerleave", end);
+  }
+
+  bindTouch("touch-left", () => { keys.left = true; }, () => { keys.left = false; });
+  bindTouch("touch-right", () => { keys.right = true; }, () => { keys.right = false; });
+  bindTouch("touch-jump", () => { keys.jumpPressed = true; keys.jump = true; }, () => { keys.jump = false; });
+
+  // Button listeners
+  document.getElementById("btn-play").addEventListener("click", () => startGame(0));
+  document.getElementById("btn-levels-toggle").addEventListener("click", () => {
+    renderLevelGrid();
+    levelGrid.hidden = !levelGrid.hidden;
+  });
+  document.getElementById("btn-resume").addEventListener("click", togglePause);
+  document.getElementById("btn-pause-restart").addEventListener("click", () => {
+    loadLevel(levelIndex, true);
+    mode = "playing";
+    showOverlay(null);
+  });
+  document.getElementById("btn-pause-menu").addEventListener("click", goToMenu);
+  document.getElementById("btn-next-level").addEventListener("click", () => {
+    loadLevel(levelIndex + 1, true);
+    mode = "playing";
+    showOverlay(null);
+  });
+  document.getElementById("btn-clear-menu").addEventListener("click", goToMenu);
+  document.getElementById("btn-retry").addEventListener("click", () => {
+    loadLevel(levelIndex, false);
+    mode = "playing";
+    showOverlay(null);
+  });
+  document.getElementById("btn-gameover-menu").addEventListener("click", goToMenu);
+  document.getElementById("btn-play-again").addEventListener("click", () => startGame(0));
+  document.getElementById("btn-victory-menu").addEventListener("click", goToMenu);
+
+  btnMute.addEventListener("click", () => {
+    window.soundFX.unlock();
+    const muted = window.soundFX.toggleMute();
+    btnMute.textContent = muted ? "🔇" : "🔊";
+  });
+  btnRestart.addEventListener("click", () => {
+    if (mode === "playing" || mode === "paused") {
+      loadLevel(levelIndex, true);
+      mode = "playing";
+      showOverlay(null);
+    }
+  });
+  btnPause.addEventListener("click", togglePause);
+
+  // Boot
+  loadLevel(0, false);
+  renderLevelGrid();
+  requestAnimationFrame(loop);
+})();
