@@ -189,6 +189,7 @@
       broken: false,
       timer: 0,
       optAngle: p.type === "bridge" ? ((p.x * 0.013) % Math.PI) : 0,
+      optSolved: false,
       nodes: p.type === "bridge"
         ? [
             { rx: p.w * 0.3, detected: false },
@@ -1354,10 +1355,25 @@
   }
 
   function getOpticalAlignment(platAngle) {
-    // Polarization is 180-degree symmetric (mod PI)
-    let diff = Math.abs((polariscope.angle - platAngle) % Math.PI);
-    if (diff > Math.PI / 2) diff = Math.PI - diff;
-    return Math.max(0, 1 - diff / (Math.PI / 2));
+    // Malus's Law: transmitted intensity = cos^2(delta theta)
+    const diff = polariscope.angle - platAngle;
+    const c = Math.cos(diff);
+    return c * c;
+  }
+
+  function getLensPositionFactor(plat) {
+    const px = player.x + player.w / 2;
+    const py = player.y + player.h / 2 - 4;
+    const cx = plat.x + plat.w / 2;
+    const cy = plat.y + plat.h / 2;
+    const dist = Math.hypot(cx - px, cy - py);
+    if (dist > 340) return 0;
+    const distFactor = Math.max(0, 1 - dist / 340);
+    const toBridge = Math.atan2(cy - py, cx - px);
+    let aimDiff = Math.abs(toBridge - polariscope.angle);
+    if (aimDiff > Math.PI) aimDiff = Math.PI * 2 - aimDiff;
+    const aimFactor = Math.max(0, 1 - aimDiff / 0.85);
+    return Math.min(1, distFactor * 0.65 + aimFactor * 0.55);
   }
 
   function drawStressLines() {
@@ -1376,26 +1392,56 @@
         }
         ctx.stroke();
       } else if (p.type === "bridge") {
-        const align = getOpticalAlignment(p.optAngle);
-        const active = polariscope.scanning ? align : align * 0.35;
-        if (active < 0.25) continue;
-        const locked = polariscope.scanning && align > 0.85;
+        const pol = getOpticalAlignment(p.optAngle);
+        const pos = polariscope.scanning ? getLensPositionFactor(p) : 0;
+        const intensity = p.optSolved ? 1 : (polariscope.scanning ? pol * Math.max(0.25, pos) : pol * 0.25);
+        if (intensity < 0.2) continue;
+
+        const locked = p.optSolved || (polariscope.scanning && pol > 0.88 && pos > 0.35);
+        if (locked && !p.optSolved && mode === "playing") {
+          p.optSolved = true;
+          score += 150;
+          window.soundFX.gem();
+          spawnParticles(p.x + p.w / 2, p.y, "#fde047", 14, 140);
+          spawnParticles(p.x + p.w / 2, p.y, "#38bdf8", 10, 110);
+          updateHUD();
+        }
+
+        // Animated polarization wave along bridge
         ctx.strokeStyle = locked
-          ? `rgba(253, 224, 71, ${0.75 + 0.25 * Math.sin(time * 10)})`
-          : `rgba(56, 189, 248, ${active})`;
+          ? `rgba(253, 224, 71, ${0.78 + 0.22 * Math.sin(time * 10)})`
+          : `rgba(56, 189, 248, ${intensity})`;
         ctx.lineWidth = locked ? 3 : 2;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y + p.h);
-        ctx.quadraticCurveTo(p.x + p.w / 2, p.y - 16 - active * 8, p.x + p.w, p.y + p.h);
+        ctx.quadraticCurveTo(p.x + p.w / 2, p.y - 16 - intensity * 10, p.x + p.w, p.y + p.h);
         ctx.stroke();
 
-        // Show target angle hint when scanning and close
-        if (polariscope.scanning) {
+        // Interference fringe pattern inside stress envelope
+        if (intensity > 0.45) {
+          ctx.strokeStyle = locked ? "rgba(254, 240, 138, 0.55)" : "rgba(192, 132, 252, 0.45)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          for (let sx = p.x + 8; sx <= p.x + p.w - 8; sx += 12) {
+            const wave = Math.sin((sx - p.x) * 0.12 + time * 6) * (6 * intensity);
+            ctx.moveTo(sx, p.y + p.h / 2 - wave);
+            ctx.lineTo(sx, p.y + p.h / 2 + wave);
+          }
+          ctx.stroke();
+        }
+
+        // Visual feedback label
+        if (polariscope.scanning || p.optSolved) {
           const deg = Math.round(((p.optAngle * 180) / Math.PI + 180) % 180);
+          const pct = Math.round(pol * 100);
           ctx.fillStyle = locked ? "#fde047" : "#bae6fd";
           ctx.font = "bold 10px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText(locked ? `LOCKED ${deg}°` : `TUNE ${deg}°`, p.x + p.w / 2, p.y - 20);
+          ctx.fillText(
+            locked ? `VERIFIED ${deg}°` : `POL ${pct}% · TUNE ${deg}°`,
+            p.x + p.w / 2,
+            p.y - 20
+          );
         }
       }
     }
