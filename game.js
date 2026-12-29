@@ -105,11 +105,20 @@
           unlocked: Math.min(window.LEVELS.length, Math.max(1, parsed.unlocked || 1)),
           bestScore: parsed.bestScore || 0,
           levelBest: parsed.levelBest || {},
-          levelStars: parsed.levelStars || {}
+          levelStars: parsed.levelStars || {},
+          completedLevels: parsed.completedLevels || [],
+          achievements: parsed.achievements || []
         };
       }
     } catch {}
-    return { unlocked: 1, bestScore: 0, levelBest: {}, levelStars: {} };
+    return {
+      unlocked: 1,
+      bestScore: 0,
+      levelBest: {},
+      levelStars: {},
+      completedLevels: [],
+      achievements: []
+    };
   }
   function persistSave() {
     try {
@@ -347,12 +356,28 @@
     player.invuln = 1.6;
   }
 
+  let toastTimer = 0;
+  let toastText = "";
+
+  function unlockAchievement(id, label) {
+    if (!saveData.achievements) saveData.achievements = [];
+    if (saveData.achievements.includes(id)) return;
+    saveData.achievements.push(id);
+    toastText = `🏆 Achievement: ${label}`;
+    toastTimer = 3.2;
+    persistSave();
+  }
+
   function completeLevel() {
     window.soundFX.portal();
     score += 250 + lives * 50;
     const earnedStars = gems.length > 0 && gemsCollected >= gems.length ? 3 : gemsCollected >= 1 ? 2 : 1;
     if (!saveData.levelBest) saveData.levelBest = {};
     if (!saveData.levelStars) saveData.levelStars = {};
+    if (!saveData.completedLevels) saveData.completedLevels = [];
+    if (!saveData.completedLevels.includes(level.id)) {
+      saveData.completedLevels.push(level.id);
+    }
     if (score > (saveData.levelBest[level.id] || 0)) {
       saveData.levelBest[level.id] = score;
     }
@@ -362,6 +387,10 @@
     if (score > saveData.bestScore) {
       saveData.bestScore = score;
     }
+    // Check achievements
+    if (level.id === 1) unlockAchievement("first_step", "First Realm Cleared");
+    if (earnedStars === 3) unlockAchievement(`stars_${level.id}`, `3 Stars in Level ${level.id}`);
+    if (level.id === 5) unlockAchievement("polaris_master", "Polaris Citadel Conqueror");
     if (levelIndex + 1 >= saveData.unlocked && levelIndex + 2 <= window.LEVELS.length) {
       saveData.unlocked = levelIndex + 2;
     }
@@ -398,6 +427,8 @@
     }
 
     if (mode !== "playing") return;
+
+    if (toastTimer > 0) toastTimer = Math.max(0, toastTimer - dt);
 
     if (levelTimer !== null) {
       levelTimer = Math.max(0, levelTimer - dt);
@@ -1244,6 +1275,8 @@
   function activateMosaicNetwork() {
     if (mode !== "playing") return;
 
+    if (toastTimer > 0) toastTimer = Math.max(0, toastTimer - dt);
+
     if (levelTimer !== null) {
       levelTimer = Math.max(0, levelTimer - dt);
       if (levelTimer <= 0) {
@@ -1630,6 +1663,26 @@
       ctx.fillText(`FPS: ${fpsValue}`, 18, 22);
       ctx.restore();
     }
+
+    if (toastTimer > 0 && toastText) {
+      ctx.save();
+      const alpha = Math.min(1, toastTimer * 1.5);
+      ctx.globalAlpha = alpha;
+      const w = Math.max(240, ctx.measureText(toastText).width + 36);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(VIEW_W / 2 - w / 2, 54, w, 34, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(toastText, VIEW_W / 2, 71);
+      ctx.restore();
+    }
   }
 
   // Loop
@@ -1721,6 +1774,8 @@
   });
   canvas.addEventListener("mousedown", e => {
     if (mode !== "playing") return;
+
+    if (toastTimer > 0) toastTimer = Math.max(0, toastTimer - dt);
 
     if (levelTimer !== null) {
       levelTimer = Math.max(0, levelTimer - dt);
@@ -1835,7 +1890,14 @@
     goToMenu();
   });
   document.getElementById("btn-reset-progress").addEventListener("click", () => {
-    saveData = { unlocked: 1, bestScore: 0, levelBest: {}, levelStars: {} };
+    saveData = {
+      unlocked: 1,
+      bestScore: 0,
+      levelBest: {},
+      levelStars: {},
+      completedLevels: [],
+      achievements: []
+    };
     persistSave();
     renderLevelGrid();
   });
