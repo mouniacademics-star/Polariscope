@@ -1479,6 +1479,28 @@
     ctx.restore();
   }
 
+  function drawTutorials() {
+    if (!level.tutorials || level.tutorials.length === 0) return;
+    ctx.save();
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const t of level.tutorials) {
+      const bob = Math.sin(time * 2.5 + t.x * 0.01) * 3;
+      const w = ctx.measureText(t.text).width + 18;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(t.x - w / 2, t.y - 12 + bob, w, 24, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fef9c3";
+      ctx.fillText(t.text, t.x, t.y + bob);
+    }
+    ctx.restore();
+  }
+
   function drawParticles() {
     for (const p of particles) {
       const a = Math.max(0, p.life / p.maxLife);
@@ -1513,6 +1535,7 @@
     drawEnemies();
     drawPolariscopeBeam();
     drawPlayer();
+    drawTutorials();
     drawParticles();
 
     ctx.restore();

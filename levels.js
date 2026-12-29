@@ -18,16 +18,22 @@ window.LEVELS = [
     platforms: [
       { x: 0, y: 500, w: 520, h: 140 },
       { x: 590, y: 455, w: 180, h: 28, type: "bridge" },
-      { x: 830, y: 400, w: 170, h: 28, type: "unstable" },
+      { x: 830, y: 400, w: 170, h: 32 },
       { x: 1050, y: 470, w: 260, h: 160 },
-      { x: 1360, y: 420, w: 150, h: 32, type: "moving", moveX: 110, speed: 1.4 },
+      { x: 1360, y: 420, w: 170, h: 28, type: "bridge" },
       { x: 1660, y: 380, w: 260, h: 240 },
       // Elevated secret ledge
-      { x: 240, y: 385, w: 130, h: 24, type: "bridge" },
-      { x: 960, y: 290, w: 140, h: 24, type: "bridge" }
+      { x: 240, y: 385, w: 130, h: 24 },
+      { x: 960, y: 290, w: 140, h: 24 }
     ],
     plasterStations: [
       { x: 1170, y: 470 }
+    ],
+    tutorials: [
+      { x: 150, y: 430, text: "A / D to move · Space to jump" },
+      { x: 680, y: 385, text: "Hold Shift / Right-Click & aim Mouse to solidify bridge" },
+      { x: 1170, y: 380, text: "Press F / Left-Click at Lime Station" },
+      { x: 1790, y: 225, text: "Enter Portal with the Golden Key" }
     ],
     hazards: [
       { x: 520, y: 590, w: 530, h: 40, type: "spikes" }
