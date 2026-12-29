@@ -121,6 +121,7 @@
   let gems = [];
   let levelKeys = [];
   let enemies = [];
+  let plasterStations = [];
   let particles = [];
   let ambientParticles = [];
   let keysCollected = 0;
@@ -173,7 +174,16 @@
       baseY: p.y,
       dx: 0,
       dy: 0,
-      phase: Math.random() * Math.PI * 2
+      phase: Math.random() * Math.PI * 2,
+      triggered: false,
+      broken: false,
+      timer: 0
+    }));
+
+    plasterStations = (def.plasterStations || []).map(s => ({
+      ...s,
+      used: false,
+      glow: Math.random() * Math.PI * 2
     }));
 
     hazards = def.hazards.map(h => ({ ...h }));
@@ -337,7 +347,7 @@
       shakeTime = Math.max(0, shakeTime - dt);
     }
 
-    // Move platforms
+    // Move platforms & update unstable scaffold floors
     for (const plat of platforms) {
       const oldX = plat.x;
       const oldY = plat.y;
@@ -345,6 +355,26 @@
         const s = Math.sin(time * plat.speed + plat.phase);
         if (plat.moveX) plat.x = plat.baseX + s * plat.moveX;
         if (plat.moveY) plat.y = plat.baseY + s * plat.moveY;
+      } else if (plat.type === "unstable") {
+        if (plat.broken) {
+          plat.timer -= dt;
+          if (plat.timer <= 0) {
+            plat.broken = false;
+            plat.triggered = false;
+            plat.timer = 0;
+          }
+        } else if (plat.triggered) {
+          plat.timer += dt;
+          if (Math.random() < 0.35) {
+            spawnParticles(plat.x + Math.random() * plat.w, plat.y + plat.h, "#d6b88d", 1, 45);
+          }
+          if (plat.timer >= 0.72) {
+            plat.broken = true;
+            plat.timer = 3.2;
+            spawnParticles(plat.x + plat.w / 2, plat.y + plat.h / 2, "#a16207", 14, 130);
+            addShake(3, 0.12);
+          }
+        }
       }
       plat.dx = plat.x - oldX;
       plat.dy = plat.y - oldY;
@@ -397,6 +427,7 @@
     if (player.x + player.w > level.width) { player.x = level.width - player.w; player.vx = 0; }
 
     for (const plat of platforms) {
+      if (plat.broken) continue;
       if (rectsOverlap(player, plat)) {
         if (player.vx > 0) {
           player.x = plat.x - player.w;
@@ -414,12 +445,17 @@
     player.y += player.vy * dt;
 
     for (const plat of platforms) {
+      if (plat.broken) continue;
       if (rectsOverlap(player, plat)) {
         if (player.vy >= 0) {
           player.y = plat.y - player.h;
           player.vy = 0;
           player.onGround = true;
           player.onIce = plat.type === "ice";
+          if (plat.type === "unstable" && !plat.triggered) {
+            plat.triggered = true;
+            plat.timer = 0;
+          }
           // Carry player on moving platform
           player.x += plat.dx;
           if (!wasGround) {
@@ -490,6 +526,19 @@
         score += 200;
         window.soundFX.key();
         spawnParticles(k.x, k.y, "#fbbf24", 18, 170);
+        updateHUD();
+      }
+    }
+
+    // Lime plaster stations
+    for (const s of plasterStations) {
+      s.glow += dt * 3;
+      if (!s.used && Math.hypot(px - s.x, py - (s.y - 26)) < 38) {
+        s.used = true;
+        score += 175;
+        window.soundFX.gem();
+        spawnParticles(s.x, s.y - 32, "#fef3c7", 18, 155);
+        spawnParticles(s.x, s.y - 32, "#fde68a", 10, 120);
         updateHUD();
       }
     }
@@ -612,15 +661,146 @@
     }
   }
 
+  function drawRenaissanceBackdrop() {
+    // Coffered mosaic wall panels in parallax
+    ctx.save();
+    ctx.globalAlpha = 0.2;
+    const panelW = 140;
+    const offset = -(cameraX * 0.25) % panelW;
+    for (let x = offset - panelW; x < VIEW_W + panelW; x += panelW) {
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 12, 120, panelW - 24, VIEW_H - 170);
+      // Diamond mosaic motif inside each panel
+      ctx.fillStyle = level.biome === "frost" ? "#7dd3fc" : level.biome === "ember" ? "#fb923c" : "#fbbf24";
+      ctx.beginPath();
+      ctx.moveTo(x + panelW / 2, 165);
+      ctx.lineTo(x + panelW / 2 + 24, 210);
+      ctx.lineTo(x + panelW / 2, 255);
+      ctx.lineTo(x + panelW / 2 - 24, 210);
+      ctx.closePath();
+      ctx.fill();
+      // Arch crown
+      ctx.beginPath();
+      ctx.arc(x + panelW / 2, 120, panelW / 2 - 12, Math.PI, 0);
+      ctx.stroke();
+    }
+
+    // Decorative fluted marble pillars in parallax
+    ctx.globalAlpha = 0.32;
+    const pillarGap = 280;
+    const pOff = -(cameraX * 0.42) % pillarGap;
+    for (let x = pOff - pillarGap; x < VIEW_W + pillarGap; x += pillarGap) {
+      // Shaft
+      const grad = ctx.createLinearGradient(x, 0, x + 36, 0);
+      grad.addColorStop(0, "#cbd5e1");
+      grad.addColorStop(0.5, "#f8fafc");
+      grad.addColorStop(1, "#94a3b8");
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, 70, 36, VIEW_H - 70);
+      // Fluting lines
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.25)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x + 9, 86); ctx.lineTo(x + 9, VIEW_H);
+      ctx.moveTo(x + 18, 86); ctx.lineTo(x + 18, VIEW_H);
+      ctx.moveTo(x + 27, 86); ctx.lineTo(x + 27, VIEW_H);
+      ctx.stroke();
+      // Ornate capital
+      ctx.fillStyle = "#fde68a";
+      ctx.fillRect(x - 8, 56, 52, 14);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(x - 4, 70, 44, 10);
+    }
+    ctx.restore();
+  }
+
+  function drawPlasterStations() {
+    for (const s of plasterStations) {
+      const pulse = 0.65 + 0.35 * Math.sin(s.glow);
+      ctx.save();
+      ctx.translate(s.x, s.y);
+
+      if (!s.used) {
+        ctx.fillStyle = `rgba(254, 243, 199, ${0.24 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(0, -28, 32 + pulse * 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Wooden scaffold workbench
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(-26, -24, 52, 8);
+      ctx.fillRect(-22, -16, 7, 16);
+      ctx.fillRect(15, -16, 7, 16);
+
+      // Lime plaster basin
+      ctx.fillStyle = s.used ? "#94a3b8" : "#fefce8";
+      ctx.beginPath();
+      ctx.roundRect(-16, -34, 32, 12, 4);
+      ctx.fill();
+      ctx.strokeStyle = "#d97706";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Label
+      if (!s.used) {
+        ctx.fillStyle = "#fde68a";
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("LIME", 0, -42);
+      }
+
+      ctx.restore();
+    }
+  }
+
   function drawPlatforms() {
     for (const p of platforms) {
-      const x = p.x;
-      const y = p.y;
+      if (p.broken) continue;
+      let x = p.x;
+      let y = p.y;
+      if (p.type === "unstable" && p.triggered) {
+        x += (Math.random() - 0.5) * 5;
+        y += (Math.random() - 0.5) * 3;
+      }
+
       if (p.type === "ice") {
         ctx.fillStyle = "#38bdf8";
         ctx.fillRect(x, y, p.w, p.h);
         ctx.fillStyle = "#e0f2fe";
         ctx.fillRect(x, y, p.w, 8);
+      } else if (p.type === "bridge") {
+        // Transparent glass Renaissance bridge
+        ctx.fillStyle = "rgba(186, 230, 253, 0.34)";
+        ctx.fillRect(x, y, p.w, p.h);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+        ctx.fillRect(x, y, p.w, 4);
+        ctx.strokeStyle = "rgba(253, 230, 138, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, p.w, p.h);
+        // Glass pane dividers
+        ctx.beginPath();
+        for (let gx = x + 36; gx < x + p.w - 10; gx += 36) {
+          ctx.moveTo(gx, y);
+          ctx.lineTo(gx, y + p.h);
+        }
+        ctx.stroke();
+      } else if (p.type === "unstable") {
+        // Cracked wooden scaffold plank
+        ctx.fillStyle = p.triggered ? "#b45309" : "#92400e";
+        ctx.fillRect(x, y, p.w, p.h);
+        ctx.fillStyle = "#d97706";
+        ctx.fillRect(x, y, p.w, 6);
+        ctx.strokeStyle = "#451a03";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x + p.w * 0.35, y);
+        ctx.lineTo(x + p.w * 0.42, y + p.h * 0.6);
+        ctx.lineTo(x + p.w * 0.38, y + p.h);
+        ctx.moveTo(x + p.w * 0.72, y);
+        ctx.lineTo(x + p.w * 0.66, y + p.h * 0.55);
+        ctx.stroke();
       } else if (p.type === "moving") {
         ctx.fillStyle = "#475569";
         ctx.fillRect(x, y, p.w, p.h);
@@ -634,9 +814,11 @@
         ctx.fillStyle = level.groundTop;
         ctx.fillRect(x, y, p.w, 9);
       }
-      ctx.strokeStyle = "rgba(0,0,0,0.22)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, p.w, p.h);
+      if (p.type !== "bridge") {
+        ctx.strokeStyle = "rgba(0,0,0,0.22)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, p.w, p.h);
+      }
     }
   }
 
@@ -890,6 +1072,7 @@
 
   function render() {
     drawBackground();
+    drawRenaissanceBackdrop();
 
     ctx.save();
     let sx = 0, sy = 0;
@@ -900,6 +1083,7 @@
     ctx.translate(-Math.round(cameraX + sx), -Math.round(cameraY + sy));
 
     drawPlatforms();
+    drawPlasterStations();
     drawHazards();
     drawPortal();
     drawCollectibles();
